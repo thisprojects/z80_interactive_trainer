@@ -22,13 +22,14 @@ const SIMPLE = {
   lddr: [0xed, 0xb8], ret: [0xc9], daa: [0x27], exx: [0xd9],
   ldi: [0xed, 0xa0], ldd: [0xed, 0xa8], cpi: [0xed, 0xa1], cpd: [0xed, 0xa9],
   cpir: [0xed, 0xb1], cpdr: [0xed, 0xb9],
+  di: [0xf3], ei: [0xfb],
 }
 const INDEX_PREFIX = { ix: 0xdd, iy: 0xfd }
 // Real Z80 instructions this trainer does not implement. Naming them explicitly stops an
 // un-indented one (e.g. `ini`) from being silently read as a label.
 const UNSUPPORTED = new Set([
   'ini', 'ind', 'inir', 'indr', 'outi', 'outd', 'otir', 'otdr',
-  'di', 'ei', 'im', 'reti', 'retn', 'rld', 'rrd',
+  'retn', 'reti', 'rld', 'rrd',
 ])
 const RESERVED_LABELS = new Set([...Object.keys(REG8), ...Object.keys(REG16), ...Object.keys(COND), 'af', 'ix', 'iy'])
 const MAX_ADDRESS = 0x10000
@@ -36,7 +37,7 @@ const DIRECTIVES = new Set(['org', 'equ', 'db', 'defb', 'dw', 'defw', 'ds', 'def
 export const MNEMONICS = new Set([
   ...Object.keys(SIMPLE), ...Object.keys(ALU_OPS), ...Object.keys(SHIFT_OPS),
   ...Object.keys(BIT_OPS), 'ld', 'inc', 'dec', 'jp', 'jr', 'djnz', 'call', 'push',
-  'pop', 'rst', 'out', 'in', 'ex',
+  'pop', 'rst', 'out', 'in', 'ex', 'im',
 ])
 
 // ---------- expression evaluation ----------
@@ -406,6 +407,14 @@ function encode(ins, ctx) {
       if (v === undefined && !ctx.final) return [0xc7]
       if (v === undefined || v < 0 || v > 0x38 || v % 8) fail('RST target must be 0, 8, 16 ... 56')
       return [0xc7 | v]
+    }
+    case 'im': {
+      need(1)
+      const v = val(ops[0].expr ?? '')
+      if (v === undefined && !ctx.final) return [0xed, 0x46]
+      if (v === 0) return [0xed, 0x46]
+      if (v === 1) return [0xed, 0x56]
+      return fail('Supported forms: IM 0  IM 1 (mode 2 needs a vector table, which this trainer does not have)')
     }
     case 'out': {
       need(2)

@@ -14,7 +14,7 @@ msg:    DB "Hi",0
 ```
 
 - Mnemonics, registers, labels and directives are not case-sensitive.
-- One instruction per line. Indented lines need a colon on any label. An un-indented word that is not an instruction is read as a label, except that the name of an unsupported instruction on its own (`INI`, `DI`, `RETI`...) is an error so it is never silently ignored; `ini EQU 5` or `ini: NOP` is still a label.
+- One instruction per line. Indented lines need a colon on any label. An un-indented word that is not an instruction is read as a label, except that the name of an unsupported instruction on its own (`INI`, `RETN`...) is an error so it is never silently ignored; `ini EQU 5` or `ini: NOP` is still a label.
 - Labels cannot be named like a register or condition: `A B C D E H L AF BC DE HL SP IX IY NZ Z NC PO PE P M`.
 - A label can only be defined once. `EQU` constants share the same namespace.
 
@@ -68,17 +68,18 @@ Rules worth knowing:
 | Index registers | `IX` and `IY` with `(IX+d)` offsets (-128..127): `LD IX,nn` `LD IX,(nn)` `LD (nn),IX` `LD SP,IX` `INC IX` `DEC IX` `ADD IX,rr` (`rr` = `BC DE SP IX`) `PUSH IX` `POP IX` `JP (IX)`, and on `(IX+d)`: `LD r,(IX+d)` `LD (IX+d),r` `LD (IX+d),n` `INC` `DEC` the ALU group `ADD ADC SUB SBC AND XOR OR CP` the shifts `RLC RRC RL RR SLA SRA SLL SRL` and `BIT SET RES`. `IY` works the same way. |
 | I/O | `OUT (n),A` `OUT (C),r` (see below) |
 | Other | `NOP` `HALT` |
+| Interrupts | `EI` `DI` `IM 0` `IM 1` (see Interrupts below) |
 
 `r` is `A B C D E H L` (or `(HL)` where noted); `cc` for `JP`, `CALL` and `RET` is `NZ Z NC C PO PE P M`.
 
 ## Not supported (clear errors)
 
-`LD A,I/R`, the other block I/O instructions (`INI`, `INIR`, `OTIR` and friends), `RLD`, `RRD`, `DI`, `EI`, `IM`, `RETI`, `RETN`, `IN r,(C)`, and the undocumented halves of the index registers (`IXH`, `IXL`, `IYH`, `IYL`). There are no interrupts. `IN A,(n)` assembles but stops the program when it runs, because the console is output-only.
+`LD A,I/R`, the other block I/O instructions (`INI`, `INIR`, `OTIR` and friends), `RLD`, `RRD`, `IM 2`, `RETI`, `RETN` (there are no interrupt handlers of your own), `IN r,(C)`, and the undocumented halves of the index registers (`IXH`, `IXL`, `IYH`, `IYL`). `IN A,(n)` assembles but stops the program when it runs, because the console is output-only.
 
 ## Running a program
 
 - The machine has 64 KB of RAM. The stack pointer starts at `0xF000`. All registers start at 0 unless a challenge sets them.
-- A program ends at `HALT`. After 200,000 instructions it is stopped with "Program did not finish".
+- A program ends at `HALT` (with interrupts off, which is how every program starts). After 200,000 instructions it is stopped with "Program did not finish".
 - Screen output uses real ZX Spectrum ROM routines, the same ones the reference book uses. The emulator stands in for them (there is no ROM), so code at the addresses below is never run:
   - `CALL 0x1601` (CHAN-OPEN) opens the channel numbered in A. Only channel 2, the main screen, is supported. Every program that prints starts with `LD A,2` / `CALL 0x1601`. The emulator leaves all registers alone, because the trainer preloads a task's inputs before the program runs. On a real Spectrum, call it before loading your own values.
   - `RST 0x10` (PRINT-A-1) prints the character in A. Code 13 is a newline. Characters 32 to 126 print as themselves and other codes print `?`, because colour and cursor control codes are not emulated.
@@ -86,6 +87,13 @@ Rules worth knowing:
   - Output appears on a 40x12 text screen in the results pane and is capped at 20,000 characters.
 - `OUT (n),A` is accepted for port 0xFE (border and speaker), which has no visible effect. Any other port stops the program with an error, because the Spectrum has no console port.
 - Flags S, Z, H, P/V, N and C follow a real Z80 (checked against the Python `z80` package). The undocumented bits 3 and 5 are not modelled.
+
+## Interrupts
+
+- Interrupts are **off** when a program starts. `EI` turns them on after the instruction that follows it; `DI` turns them off. With them on, a frame interrupt arrives every 1000 instructions (`FRAME_STEPS` in `machine.js`), so runs are repeatable. One that arrives while interrupts are off is missed.
+- The interrupt wakes a `HALT` and runs the Spectrum ROM's handler at `0x0038`, which the emulator stands in for with `EI` / `RET`. You cannot replace it: on a real Spectrum that address is ROM, so there are no handlers of your own, no `RETI`, and no `IM 2`.
+- `HALT` with interrupts off ends the run. `HALT` with interrupts on sleeps until the next frame, so a program that has used `EI` ends with `DI` then `HALT`.
+- A test can check `frames: n`: how many frames passed.
 
 ## Cheat sheet
 

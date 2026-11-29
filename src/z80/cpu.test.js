@@ -370,9 +370,54 @@ describe('I/O and block ops', () => {
   })
 })
 
+describe('interrupts', () => {
+  it('start disabled, and EI takes effect only after the next instruction', () => {
+    const cpu = make([0xfb, 0x00, 0x00])
+    expect(cpu.iff).toBe(false)
+    cpu.step() // EI
+    expect(cpu.iff).toBe(false)
+    expect(cpu.interrupt()).toBe(false) // still the instruction after EI
+    cpu.step() // NOP
+    expect(cpu.iff).toBe(true)
+  })
+  it('DI turns them off and an interrupt while disabled is missed', () => {
+    const cpu = make([0xfb, 0x00, 0xf3])
+    run(cpu, 3)
+    expect(cpu.iff).toBe(false)
+    expect(cpu.interrupt()).toBe(false)
+    expect(cpu.pc).toBe(3)
+  })
+  it('an accepted interrupt pushes PC, disables interrupts and jumps to 0x0038', () => {
+    const cpu = make([0xfb, 0x00, 0x00])
+    run(cpu, 2)
+    const sp = cpu.sp
+    expect(cpu.interrupt()).toBe(true)
+    expect(cpu.pc).toBe(0x38)
+    expect(cpu.iff).toBe(false)
+    expect(cpu.sp).toBe(sp - 2)
+    expect(cpu.read16(cpu.sp)).toBe(2)
+  })
+  it('wakes a HALT, returning to the instruction after it', () => {
+    const cpu = make([0xfb, 0x76, 0x00])
+    cpu.mem.set([0xc9], 0x38)
+    run(cpu, 2)
+    expect(cpu.halted).toBe(true)
+    expect(cpu.iff).toBe(true) // EI took effect after HALT
+    cpu.interrupt()
+    expect(cpu.halted).toBe(false)
+    cpu.step() // RET
+    expect(cpu.pc).toBe(2)
+  })
+  it('IM 0 and IM 1 are accepted', () => {
+    const cpu = make([0xed, 0x56, 0xed, 0x46])
+    run(cpu, 2)
+    expect(cpu.pc).toBe(4)
+  })
+})
+
 describe('unsupported opcodes', () => {
   it.each([
-    [[0xf3], /Unsupported/], [[0xdd, 0x00], /Unsupported opcode DD/], [[0xfd, 0x00], /Unsupported opcode FD/],
+    [[0xdd, 0x00], /Unsupported opcode DD/], [[0xfd, 0x00], /Unsupported opcode FD/],
     [[0xdd, 0xcb, 0x00, 0x00], /Unsupported opcode DD CB|Unsupported opcode DD/], [[0xed, 0x00], /ED/],
   ])('%j', (code, pattern) => {
     expect(() => make(code).step()).toThrow(pattern)

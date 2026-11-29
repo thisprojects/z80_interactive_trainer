@@ -204,6 +204,39 @@ more:   LD A,'*'
     ],
   },
   {
+    id: 'exchange',
+    title: 'Swapping pairs: EX DE,HL',
+    module: 'Subroutines',
+    intro: 'HL is the pair most instructions work with, so you often calculate in DE and then swap. `EX DE,HL` does it in one instruction.',
+    content: [
+      { type: 'text', text: 'Of the three register pairs, HL is the most capable. Any register can be read or written through `(HL)`, and `ADD HL,rr`, `SBC HL,rr` and `JP (HL)` all work on it. DE can address memory only through `LD A,(DE)` and `LD (DE),A`. So when a value you want to use that way ends up in DE, you swap. When an address ends up in DE, `EX DE,HL` swaps the two pairs in one instruction, which is much shorter than pushing and popping.' },
+      { type: 'compare', high: 'hl, de = de, hl', z80: 'EX DE,HL' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD DE,0x1234
+        LD HL,0x5678
+        EX DE,HL        ; DE = 0x5678, HL = 0x1234
+        HALT`,
+      },
+      { type: 'tip', text: '`EX (SP),HL` swaps HL with the 16-bit value on top of the stack, leaving SP where it was. You will not need it in this course.' },
+    ],
+    task: ['DE holds the address of a byte in memory, and HL holds a 16-bit number that must end up in DE.', 'Read the byte at the address in DE into A.', 'Finish with HL holding the address and DE holding the number.'],
+    starterCode: startWith('DE contains an address', 'HL contains a number to keep'),
+    hints: hints(
+      ['The task wants the address in HL and the number in DE, which is a swap.', 'EX DE,HL does that in one instruction. Then read through (HL).'],
+      'Swap, then read.',
+      `        ORG 0x8000
+        EX DE,HL        ; HL = the address, DE = the number
+        LD A,(HL)       ; read the byte
+        HALT`,
+    ),
+    tests: [
+      { name: 'byte 77', setup: { registers: { DE: 0x9000, HL: 0x1234 }, memory: { 0x9000: [77] } }, expect: { registers: { A: 77, DE: 0x1234, HL: 0x9000 } } },
+      { name: 'byte 0', setup: { registers: { DE: 0x9100, HL: 0xabcd }, memory: { 0x9100: [0] } }, expect: { registers: { A: 0, DE: 0xabcd, HL: 0x9100 } } },
+    ],
+  },
+  {
     id: 'shadow-registers',
     title: 'A spare set of registers: EXX',
     module: 'Subroutines',

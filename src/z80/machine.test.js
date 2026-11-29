@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Machine, ROM, MAX_OUTPUT, TRUNCATED_MARK } from './machine.js'
+import { Machine, ROM, MAX_OUTPUT, TRUNCATED_MARK, FRAME_STEPS } from './machine.js'
 import { assemble } from './assembler.js'
 
 describe('Machine', () => {
@@ -90,5 +90,43 @@ describe('Machine', () => {
     expect(m.getRegisters()).toMatchObject({ IX: 0x1234, IY: 0xabcd, F: 1 })
     m.setRegisters()
     expect(() => m.setRegisters({ Q: 1 })).toThrow(/Unknown register/)
+  })
+  describe('frame interrupts', () => {
+    const counter = `        ORG 0x8000
+        LD B,0
+        EI
+wait:   HALT
+        INC B
+        LD A,B
+        CP 3
+        JR NZ,wait
+        DI
+        HALT`
+    it('a HALT with interrupts off ends the run, as before', () => {
+      const m = new Machine()
+      m.load(assemble('LD A,5\nHALT'))
+      expect(m.run()).toMatchObject({ halted: true, timedOut: false })
+      expect(m.frames).toBe(0)
+    })
+    it('EI then HALT sleeps until a frame, and DI then HALT ends the run', () => {
+      const m = new Machine()
+      m.load(assemble(counter))
+      const r = m.run()
+      expect(r).toMatchObject({ halted: true, timedOut: false })
+      expect(m.cpu.r[0]).toBe(3)
+      expect(m.frames).toBe(3)
+      expect(r.steps).toBeGreaterThanOrEqual(3 * FRAME_STEPS)
+    })
+    it('the default handler is EI / RET, so a program with no handler still works', () => {
+      const m = new Machine()
+      m.load(assemble('EI\nHALT\nHALT\nDI\nHALT'))
+      expect(m.run()).toMatchObject({ halted: true, timedOut: false })
+      expect(m.frames).toBe(2)
+    })
+    it('an endless EI / HALT loop times out instead of finishing', () => {
+      const m = new Machine()
+      m.load(assemble('EI\nloop: HALT\nJR loop'))
+      expect(m.run().timedOut).toBe(true)
+    })
   })
 })

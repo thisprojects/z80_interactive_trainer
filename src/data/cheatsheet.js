@@ -124,7 +124,10 @@ export const MNEMONICS = [
       ['CPI / CPD', 'One step of that search: compare A with (HL), step HL, count BC down.'],
       ['OUT (C),r', 'Write r to the port number held in C (see OUT (n),A).'],
       ['OUT (n),A', 'Write A to port n. Only port 0xFE (border and speaker) is accepted here and it has no visible effect.'],
-      ['NOP / HALT', 'Do nothing / stop the program. Always end with HALT.'],
+      ['NOP', 'Do nothing for one instruction.'],
+      ['HALT', 'With interrupts off (the default): stop the program, so end with HALT. With interrupts on: sleep until the next frame interrupt.'],
+      ['EI / DI', 'Turn interrupts on / off. EI takes effect after the next instruction. A program that used EI ends with DI then HALT.'],
+      ['IM 0 / IM 1', 'Choose the interrupt mode. The Spectrum uses mode 1; IM 2 is not supported.'],
     ],
   },
   {

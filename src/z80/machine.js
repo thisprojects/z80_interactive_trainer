@@ -8,6 +8,9 @@ import { Z80Cpu } from './cpu.js'
 //    CALL 0x2DE3 (PRINT-FP) prints the number on top of that stack as decimal digits.
 export const ROM = { PRINT_A: 0x10, CHAN_OPEN: 0x1601, STACK_BC: 0x2d2b, PRINT_FP: 0x2de3 }
 export const DEFAULT_MAX_STEPS = 200000
+// The frame interrupt. A real Spectrum raises one every 20 ms; here it comes every FRAME_STEPS
+// instructions, so a run is repeatable. Interrupts are off until the program executes EI.
+export const FRAME_STEPS = 1000
 export const MAX_OUTPUT = 20000 // characters kept; a runaway print loop cannot flood the page
 export const TRUNCATED_MARK = '\n[output truncated]'
 
@@ -20,6 +23,10 @@ export class Machine {
     this.truncated = false
     this.callCounts = new Map() // CALL target address -> times called
     this.memory = new Uint8Array(0x10000)
+    // Stands in for the ROM's interrupt handler at 0x0038, which scans the keyboard and ends with EI / RET.
+    this.memory.set([0xfb, 0xc9], 0x38)
+    this.frames = 0 // frame interrupts raised so far in this run
+    this.sinceFrame = 0
     this.cpu = new Z80Cpu({
       memory: this.memory,
       onOut: (port, value) => this.handleOut(port, value),
@@ -115,12 +122,27 @@ export class Machine {
   }
 
   // Runs until HALT or the step limit. Returns { halted, steps, timedOut }.
+  // A HALT with interrupts off ends the run. With interrupts on, HALT sleeps until the next frame
+  // interrupt, whose handler then runs, so the run goes on until the program does DI and HALT.
   run(maxSteps = DEFAULT_MAX_STEPS) {
+    const cpu = this.cpu
     let steps = 0
-    while (!this.cpu.halted && steps < maxSteps) {
-      this.cpu.step()
-      steps++
+    while (steps < maxSteps) {
+      if (cpu.halted) {
+        if (!cpu.iff) break
+        steps += FRAME_STEPS - this.sinceFrame // the CPU sleeps, so skip ahead to the next frame
+        this.sinceFrame = FRAME_STEPS
+      } else {
+        cpu.step()
+        steps++
+        this.sinceFrame++
+      }
+      if (this.sinceFrame >= FRAME_STEPS) {
+        this.sinceFrame = 0
+        this.frames++
+        cpu.interrupt()
+      }
     }
-    return { halted: this.cpu.halted, steps, timedOut: !this.cpu.halted }
+    return { halted: cpu.halted && !cpu.iff, steps, timedOut: !(cpu.halted && !cpu.iff) }
   }
 }

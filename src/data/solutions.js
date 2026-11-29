@@ -31,6 +31,9 @@ export const challengeSolutions = {
   "bcd-total": "        ORG 0x8000\n        XOR A\nloop:   ADD A,(HL)\n        DAA\n        INC HL\n        DJNZ loop\n        HALT\n",
   "record-total": "        ORG 0x8000\n        LD IX,stock\n        LD B,3\n        XOR A\n        LD DE,3\nloop:   ADD A,(IX+1)\n        ADD IX,DE\n        DJNZ loop\n        HALT\nstock:  DB 1,5,100\n        DB 2,7,50\n        DB 3,0,10\n",
   "insert-gap": "        ORG 0x8000\n        ADD HL,BC\n        DEC HL\n        LD D,H\n        LD E,L\n        INC DE\n        LDDR\n        INC HL\n        LD (HL),0\n        HALT\n",
+  "bit-reverse": "        ORG 0x8000\n        LD B,8\n        LD C,0\nloop:   RRA\n        RL C\n        DJNZ loop\n        LD A,C\n        HALT\n",
+  "direction-table": "        ORG 0x8000\n        LD HL,table\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        ADD HL,DE\n        LD E,(HL)\n        INC HL\n        LD D,(HL)\n        EX DE,HL\n        JP (HL)\ntable:  DW up,down,left,right\nup:     DEC C\n        HALT\ndown:   INC C\n        HALT\nleft:   DEC B\n        HALT\nright:  INC B\n        HALT\n",
+  "frame-countdown": "        ORG 0x8000\n        LD A,2\n        CALL 0x1601\n        EI\n        LD B,3\nloop:   LD A,B\n        ADD A,'0'\n        RST 0x10\n        LD A,13\n        RST 0x10\n        HALT\n        DJNZ loop\n        DI\n        LD A,'G'\n        RST 0x10\n        LD A,'o'\n        RST 0x10\n        LD A,'!'\n        RST 0x10\n        HALT\n",
 }
 
 export const lessonSolutions = Object.fromEntries(lessons.map((l) => [l.id, l.hints.at(-1).code]))

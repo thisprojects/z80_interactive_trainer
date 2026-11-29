@@ -31,6 +31,20 @@ export class Z80Cpu {
     this.sp = 0xf000
     this.pc = 0
     this.halted = false
+    this.iff = false // maskable interrupts enabled? (off at reset, as on a real Z80)
+    this.eiPending = false // EI takes effect after the instruction that follows it
+  }
+
+  // The 50 Hz frame interrupt (interrupt mode 1). It is accepted only when interrupts are enabled
+  // and EI is not still waiting for its following instruction; otherwise it is simply missed.
+  // It wakes a HALT, pushes the address of the next instruction and jumps to 0x0038 (the ROM's handler).
+  interrupt() {
+    if (!this.iff || this.eiPending) return false
+    this.halted = false
+    this.iff = false
+    this.push(this.pc)
+    this.pc = 0x38
+    return true
   }
 
   // ----- register access -----
@@ -282,6 +296,7 @@ export class Z80Cpu {
         this.a = this.sub8(a, 0)
         break
       }
+      case 0x46: case 0x56: return // IM 0, IM 1: both take the 0x0038 interrupt here
       case 0xa0: case 0xa8: case 0xb0: case 0xb8: { // LDI LDD LDIR LDDR
         const step = op & 8 ? -1 : 1
         this.mem[this.de] = this.mem[this.hl]
@@ -369,6 +384,13 @@ export class Z80Cpu {
   // Execute one instruction.
   step() {
     if (this.halted) return
+    const enableAfter = this.eiPending
+    this.eiPending = false
+    this.exec()
+    if (enableAfter) this.iff = true
+  }
+
+  exec() {
     const start = this.pc
     const op = this.fetch()
     const x = op >> 6
@@ -511,6 +533,8 @@ export class Z80Cpu {
             this.hl = t
             return
           }
+          case 6: this.iff = false; this.eiPending = false; return // DI
+          case 7: this.eiPending = true; return // EI (takes effect after the next instruction)
           default: break
         }
         break

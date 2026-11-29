@@ -1028,6 +1028,132 @@ stock:  DB 1,5,100
       { name: 'ten bytes', setup: { registers: { HL: 37376, BC: 10 }, memory: { '37376': [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 77] } }, expect: { memory: { '37376': [0, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] } } },
     ],
   },
+  {
+    id: 'bit-reverse',
+    title: 'Mirror the Bits',
+    difficulty: 'intermediate',
+    category: 'arithmetic',
+    description: 'Flip a byte end to end, so that its lowest bit becomes its highest.',
+    task: ['Register A holds a byte.', 'Reverse the order of its bits, so 0b00000001 becomes 0b10000000 and 0b00010010 becomes 0b01001000.', 'Leave the result in A.'],
+    explanation: 'Reversing bits is used in graphics (mirroring a sprite) and in signal processing.',
+    starterCode: '        ORG 0x8000\n\n        ; A contains a byte\n\n        HALT\n',
+    uses: ['rotate-bits', 'rotate-carry', 'djnz'],
+    hints: [
+      { title: 'Hint 1', body: 'Take the bits from one end of A and add them to the other end of a second register, one at a time.' },
+      { title: 'Hint 2', body: 'A rotate or shift right drops A\'s lowest bit into the carry flag. A rotate left through carry brings that carry in at the bottom of another register.' },
+      { title: 'Hint 3', body: 'Repeat eight times with DJNZ. Each time, the earlier bits are pushed one place further up, so the first bit taken ends at the top.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: "RRA then RL, eight times.",
+        code: `        ORG 0x8000
+        LD B,8          ; bits to move
+        LD C,0          ; the reversed byte is built here
+loop:   RRA             ; bit 0 of A goes into carry
+        RL C            ; carry comes in at the bottom of C, pushing earlier bits up
+        DJNZ loop
+        LD A,C
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: '0x01', setup: { registers: { A: 0x01 } }, expect: { registers: { A: 0x80 } } },
+      { name: '0x12', setup: { registers: { A: 0x12 } }, expect: { registers: { A: 0x48 } } },
+      { name: '0xA5', setup: { registers: { A: 0xa5 } }, expect: { registers: { A: 0xa5 } } },
+      { name: '0x0F', setup: { registers: { A: 0x0f } }, expect: { registers: { A: 0xf0 } } },
+      { name: '0x00', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
+    ],
+  },
+  {
+    id: 'direction-table',
+    title: 'Steer with a Table',
+    difficulty: 'intermediate',
+    category: 'subroutines',
+    description: 'Turn a direction number into a move on a grid.',
+    task: ['A holds a direction: 0 is up, 1 is down, 2 is left and 3 is right.', 'B holds an x position and C holds a y position.', 'Move one step: up subtracts 1 from C, down adds 1 to C, left subtracts 1 from B and right adds 1 to B.'],
+    explanation: 'Games and menus use a table of routines to turn a small number (a key, a command) into an action.',
+    starterCode: '        ORG 0x8000\n\n        ; A = direction (0 up, 1 down, 2 left, 3 right)\n        ; B = x, C = y\n\n        HALT\n',
+    uses: ['jump-tables', 'inc-dec'],
+    hints: [
+      { title: 'Hint 1', body: 'Write four short pieces of code, one for each direction, each ending in HALT, and put their addresses in a table with DW.' },
+      { title: 'Hint 2', body: 'Double A to get an offset into the table (each address is two bytes). Read the address into DE, swap it into HL and jump to it.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: "A jump table of four handlers.",
+        code: `        ORG 0x8000
+        LD HL,table
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        ADD HL,DE       ; HL = table + 2 * direction
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        EX DE,HL
+        JP (HL)
+table:  DW up,down,left,right
+up:     DEC C
+        HALT
+down:   INC C
+        HALT
+left:   DEC B
+        HALT
+right:  INC B
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: 'up', setup: { registers: { A: 0, B: 10, C: 20 } }, expect: { registers: { B: 10, C: 19 } } },
+      { name: 'down', setup: { registers: { A: 1, B: 10, C: 20 } }, expect: { registers: { B: 10, C: 21 } } },
+      { name: 'left', setup: { registers: { A: 2, B: 10, C: 20 } }, expect: { registers: { B: 9, C: 20 } } },
+      { name: 'right', setup: { registers: { A: 3, B: 10, C: 20 } }, expect: { registers: { B: 11, C: 20 } } },
+    ],
+  },
+  {
+    id: 'frame-countdown',
+    title: 'Countdown, One Frame at a Time',
+    difficulty: 'intermediate',
+    category: 'output',
+    description: 'Count down on the screen, pausing for a frame after each number.',
+    task: ['Print 3, 2 and 1, each on its own line.', 'Wait for exactly one frame after printing each number.', 'Then print Go! and stop.'],
+    explanation: 'Waiting for the frame interrupt is how programs on the Spectrum time animations and delays.',
+    starterCode: '        ORG 0x8000\n        LD A,2\n        CALL 0x1601     ; open the main screen channel\n\n        ; RST 0x10 prints the character in A (13 = newline)\n\n        HALT\n',
+    uses: ['halt-wait', 'newlines', 'djnz'],
+    hints: [
+      { title: 'Hint 1', body: 'Digits are the characters 0 to 9: add the character \'0\' to a number from 0 to 9 to get its character code.' },
+      { title: 'Hint 2', body: 'HALT waits for the next frame only if interrupts are on, so turn them on with EI first. After the countdown, turn them off again and HALT to finish.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: "EI, a DJNZ loop that prints and halts, then DI and the message.",
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        EI
+        LD B,3
+loop:   LD A,B
+        ADD A,'0'       ; the digit character
+        RST 0x10
+        LD A,13
+        RST 0x10        ; newline
+        HALT            ; wait one frame
+        DJNZ loop
+        DI
+        LD A,'G'
+        RST 0x10
+        LD A,'o'
+        RST 0x10
+        LD A,'!'
+        RST 0x10
+        HALT
+`,
+      },
+    ],
+    tests: [{ name: 'three numbers, three frames', expect: { output: lines(['3', '2', '1', 'Go!']), frames: 3 } }],
+  },
 ]
 
 export default challenges

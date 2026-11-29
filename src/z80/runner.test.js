@@ -96,3 +96,20 @@ describe('runChallenge', () => {
     expect(runChallenge(challenge([{ name: 'x' }]), 'HALT').passed).toBe(true)
   })
 })
+
+describe('runChallenge frames', () => {
+  const wait = 'EI\nLD B,3\nloop: HALT\nDJNZ loop\nDI\nHALT'
+  const ch = (frames) => ({ tests: [{ name: 't', expect: { frames } }] })
+  it('passes when the program waited the expected number of frames', () => {
+    expect(runChallenge(ch(3), wait).passed).toBe(true)
+  })
+  it('fails, naming the count, when it did not', () => {
+    const r = runChallenge(ch(5), wait)
+    expect(r.passed).toBe(false)
+    expect(r.results[0].failures[0]).toMatchObject({ what: 'frames waited', expected: '5', actual: '3' })
+  })
+  it('explains a program that left interrupts on', () => {
+    const r = runChallenge(ch(0), 'EI\nHALT')
+    expect(r.results[0].error).toMatch(/DI then HALT/)
+  })
+})

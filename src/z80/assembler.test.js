@@ -183,11 +183,12 @@ describe('directives and structure', () => {
     expect(assemble('ORG 0\nDS 65536').size).toBe(65536)
   })
   it('rejects unsupported instructions whether or not they are indented', () => {
-    for (const name of ['ini', 'otir', 'di', 'ei', 'reti', 'retn', 'rrd', 'rld']) {
+    for (const name of ['ini', 'otir', 'reti', 'retn', 'rrd', 'rld']) {
       expect(() => assemble(`${name}\nHALT`)).toThrow(new RegExp(`${name.toUpperCase()} is not supported`, 'i'))
       expect(() => assemble(`  ${name}\nHALT`)).toThrow(/is not supported by this trainer/)
     }
-    expect(() => assemble('  IM 1')).toThrow(/IM is not supported/)
+    expect(() => assemble('  IM 2')).toThrow(/IM/)
+    expect(bytes('DI\nEI\nIM 0\nIM 1')).toEqual([0xf3, 0xfb, 0xed, 0x46, 0xed, 0x56])
     expect(assemble('ini: NOP').segments[0].bytes).toEqual([0]) // a label with a colon is still just a label
   })
   it('still allows a label that shares its name with an unsupported instruction', () => {

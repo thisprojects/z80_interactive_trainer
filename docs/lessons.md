@@ -7,15 +7,16 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 The modules run in this order, and a lesson may use anything taught before it:
 
 1. Values and registers: `LD`, copying, number forms, bits and bytes.
-2. Arithmetic and bits: add, subtract, bytes and negative numbers (wraparound, `NEG`), increment, shifts, masks, `SET`/`RES`, 16-bit values, carry, `SBC HL`, decimal arithmetic (`DAA`).
+2. Arithmetic and bits: add, subtract, bytes and negative numbers (wraparound, `NEG`), increment, shifts, masks, `SET`/`RES`, 16-bit values, carry, rotates (`RLCA`/`RRCA`, `RL`/`RR` through carry), `SBC HL`, decimal arithmetic (`DAA`).
 3. Input and output: opening the screen (`CALL 0x1601`), `RST 0x10` for characters and newlines, and the ROM number printer (`CALL 0x2D2B`, `CALL 0x2DE3`).
 4. Memory and data types: addresses, pointers, arrays, words, 32-bit sums with `ADD`/`ADC HL`, `EQU`.
 5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions.
 6. Loops: counters, `DJNZ`, while loops, accumulating, nesting.
 7. Arrays and strings: looping over arrays, strings, `LDIR`, `CPIR`.
-8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, `EXX`.
-9. Data structures: records, `IX`, stepping `IX` through a list of records, lookup tables.
+8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, `EX DE,HL`, `EXX`.
+9. Data structures: records, `IX`, stepping `IX` through a list of records, parameters on the stack, lookup tables, jump tables (`JP (HL)`).
 10. Errors and debugging: guarding loops, the carry flag as an error signal, bug hunting.
+11. Waiting for the frame: `EI`, `HALT` as a one-frame wait, `DI` then `HALT` to finish. Custom interrupt handlers and `RST` routines are deliberately not taught: a real Spectrum has ROM at those addresses.
 
 ## A lesson's shape
 

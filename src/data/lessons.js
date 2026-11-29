@@ -17,7 +17,8 @@ import arrays from './lessons/m7-arrays.js'
 import subroutines from './lessons/m8-subroutines.js'
 import structures from './lessons/m9-structures.js'
 import robust from './lessons/m10-robust.js'
+import interrupts from './lessons/m11-interrupts.js'
 
-const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...robust]
+const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...robust, ...interrupts]
 
 export default lessons

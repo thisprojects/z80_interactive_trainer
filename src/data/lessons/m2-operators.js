@@ -345,6 +345,81 @@ export default [
     ],
   },
   {
+    id: 'rotate-bits',
+    title: 'Rotating bits',
+    module: 'Arithmetic and bits',
+    intro: 'A rotate is a shift where the bit that falls off one end comes back in at the other, so no bit is lost.',
+    content: [
+      { type: 'text', text: 'A shift (`SLA`, `SRL`) pushes a bit off the end and fills the gap with 0. A rotate sends the bit round to the other end instead. `RLCA` ("rotate left circular, accumulator") moves every bit of A one place left, and the top bit comes back in at the bottom. `RRCA` goes the other way. The bit that moved round is also copied into the Carry flag.' },
+      { type: 'compare', high: 'x = ((x << 1) | (x >> 7)) & 0xFF', z80: 'RLCA' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,0x81       ; 1000 0001
+        RLCA            ; 0000 0011: the top 1 came round to the bottom
+        LD B,A
+        RRCA            ; 1000 0001: and back again
+        HALT`,
+      },
+      { type: 'text', text: '`RLCA` and `RRCA` work only on A. For any other register use `RLC r` and `RRC r`, for example `RLC B`. Rotating eight times brings a byte back to where it started.' },
+      { type: 'tip', text: 'Rotating a byte by 4 places swaps its two halves (nibbles): `0x3C` becomes `0xC3`. Rotating left or right by 4 gives the same answer, because 4 + 4 = 8.' },
+    ],
+    task: ['A holds a byte such as 0x3C.', 'Swap its two nibbles, so 0x3C becomes 0xC3 and 0x12 becomes 0x21.', 'Use rotates only.'],
+    starterCode: startWith('A contains a byte', 'swap its high and low 4 bits'),
+    hints: hints(
+      ['Four rotations in the same direction move the low four bits to the top and the top four to the bottom.', 'RRCA rotates A one place right, so four of them in a row do the job.'],
+      'Rotate A right four times.',
+      `        ORG 0x8000
+        RRCA            ; 1
+        RRCA            ; 2
+        RRCA            ; 3
+        RRCA            ; 4: the nibbles have swapped
+        HALT`,
+    ),
+    tests: [
+      { name: '0x12', setup: { registers: { A: 0x12 } }, expect: { registers: { A: 0x21 } } },
+      { name: '0xAB', setup: { registers: { A: 0xab } }, expect: { registers: { A: 0xba } } },
+      { name: '0xF0', setup: { registers: { A: 0xf0 } }, expect: { registers: { A: 0x0f } } },
+      { name: '0x00', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
+    ],
+  },
+  {
+    id: 'rotate-carry',
+    title: 'Rotating through the carry flag',
+    module: 'Arithmetic and bits',
+    intro: '`RL` and `RR` rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
+    content: [
+      { type: 'text', text: '`RL r` rotates a register left but, instead of wrapping the top bit round, it puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` does the same to the right. `RLA` and `RRA` are the one-byte versions for A. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
+      { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD HL,0x01C0    ; 448
+        SLA L           ; L = 0x80, and the lost top bit (1) is in Carry
+        RL H            ; H = 0x03: the carry came in at the bottom
+        HALT            ; HL = 0x0380, which is 896`,
+      },
+      { type: 'text', text: 'Halving goes the other way, from the high byte to the low byte: `SRL H` first, so its bottom bit drops into Carry, then `RR L` to bring that bit in at the top of the low byte.' },
+      { type: 'tip', text: '`SRA r` is a right shift that keeps the top bit instead of filling with 0, so it halves a signed number: -8 (`0xF8`) becomes -4 (`0xFC`). `SRL` would turn it into 124.' },
+    ],
+    task: ['HL holds a 16-bit number.', 'Halve it (rounding down), leaving the answer in HL.', 'Use shifts and rotates, not repeated subtraction.'],
+    starterCode: startWith('HL contains a 16-bit number'),
+    hints: hints(
+      ['Start with the high byte. Shifting it right drops its lowest bit into the Carry flag.', 'Then rotate the low byte right through Carry, so that bit arrives at the top of L.'],
+      'SRL H, then RR L.',
+      `        ORG 0x8000
+        SRL H           ; high byte / 2, bottom bit into Carry
+        RR L            ; low byte / 2, with that bit coming in at the top
+        HALT`,
+    ),
+    tests: [
+      { name: '0x0102', setup: { registers: { HL: 0x0102 } }, expect: { registers: { HL: 0x0081 } } },
+      { name: '0x8000', setup: { registers: { HL: 0x8000 } }, expect: { registers: { HL: 0x4000 } } },
+      { name: '0xFFFF', setup: { registers: { HL: 0xffff } }, expect: { registers: { HL: 0x7fff } } },
+      { name: '1', setup: { registers: { HL: 1 } }, expect: { registers: { HL: 0 } } },
+    ],
+  },
+  {
     id: 'adc-sbc-hl',
     title: '16-bit subtraction with SBC',
     module: 'Arithmetic and bits',

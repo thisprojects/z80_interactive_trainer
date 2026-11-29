@@ -166,6 +166,75 @@ players: DB 100,2,20
     ],
   },
   {
+    id: 'stack-params',
+    title: 'Parameters on the stack',
+    module: 'Data structures',
+    intro: 'When registers run out, push the parameters on the stack and read them with IX.',
+    content: [
+      { type: 'text', text: 'The caller can `PUSH` each parameter, then `CALL`. The `CALL` pushes the return address on top of them, so inside the subroutine the stack looks like this (the stack grows downwards, so the top is at the lowest address):' },
+      { type: 'table', head: ['Address', 'Holds'], rows: [['SP + 0', 'return address'], ['SP + 2', 'second parameter'], ['SP + 4', 'first parameter']] },
+      { type: 'text', text: 'You cannot `POP` the parameters, because that would throw away the return address. Instead copy `SP` into `IX` and read the parameters at fixed offsets, like the fields of a record. There is no `LD IX,SP`, so the way to do it is `LD IX,0` and then `ADD IX,SP`. The subroutine must not spoil the caller\'s `IX`, so it pushes it first. That pushes two more bytes, which moves every offset up by 2.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,10
+        PUSH HL         ; first parameter
+        LD HL,20
+        PUSH HL         ; second parameter
+        CALL add_stack
+        POP HL          ; the caller clears the parameters
+        POP HL          ; (POP does not touch A)
+        LD C,A
+        LD B,0
+        CALL 0x2D2B
+        CALL 0x2DE3     ; prints 30
+        HALT
+
+add_stack:
+        PUSH IX         ; keep the caller's IX
+        LD IX,0
+        ADD IX,SP       ; IX = SP, so (IX+0) is the saved IX
+        LD A,(IX+6)     ; (IX+2) return address, (IX+4) second, (IX+6) first
+        ADD A,(IX+4)
+        POP IX          ; give IX back
+        RET`,
+        prints: '30',
+      },
+      { type: 'text', text: 'Each parameter is a 16-bit word, low byte first, so with 8-bit values the byte you want is at the lower address. `SUB (IX+4)` subtracts a byte read through `IX`, just as `ADD A,(IX+4)` adds one.' },
+      { type: 'tip', text: 'Two rules keep the stack safe. Somebody must remove the parameters after the call (here the caller does), or the stack grows with every call. And the subroutine must `POP` everything it pushed before `RET`, or `RET` returns to the wrong place.' },
+    ],
+    task: ['HL holds a first number and DE holds a second one, both under 256.', 'Write a subroutine called sub_stack that returns first - second in A, with both numbers passed on the stack: push HL, then DE, then CALL it.', 'Clear the parameters from the stack afterwards, and leave IX as it was.'],
+    starterCode: '        ORG 0x8000\n\n        ; HL = first number, DE = second number\n        ; push them, CALL sub_stack, then clear the stack\n\n        HALT\n\n        ; sub_stack goes after HALT: A = first - second\n',
+    requires: { call: { label: 'sub_stack', min: 1 } },
+    hints: hints(
+      ['In the subroutine, PUSH IX, then LD IX,0 and ADD IX,SP. After the PUSH IX, the first parameter is at (IX+6) and the second at (IX+4).', 'Read the first into A, then SUB the second. Finish with POP IX and RET. In the main program, POP twice after the CALL.'],
+      'Push both, call, pop both; the subroutine reads through IX.',
+      `        ORG 0x8000
+        PUSH HL         ; first parameter
+        PUSH DE         ; second parameter
+        CALL sub_stack
+        POP DE          ; clear the parameters
+        POP HL
+        HALT
+
+sub_stack:
+        PUSH IX
+        LD IX,0
+        ADD IX,SP
+        LD A,(IX+6)     ; first
+        SUB (IX+4)      ; minus second
+        POP IX
+        RET`,
+    ),
+    tests: [
+      { name: '50 - 8', setup: { registers: { HL: 50, DE: 8, IX: 0x1234 } }, expect: { registers: { A: 42, IX: 0x1234, SP: 0xf000 } } },
+      { name: '200 - 200', setup: { registers: { HL: 200, DE: 200, IX: 0x1234 } }, expect: { registers: { A: 0, IX: 0x1234, SP: 0xf000 } } },
+      { name: '255 - 1', setup: { registers: { HL: 255, DE: 1, IX: 7 } }, expect: { registers: { A: 254, IX: 7, SP: 0xf000 } } },
+    ],
+  },
+  {
     id: 'lookup-tables',
     title: 'Lookup tables',
     module: 'Data structures',
@@ -212,6 +281,75 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
       { name: '3', setup: { registers: { A: 3 } }, expect: { registers: { A: 9 } } },
       { name: '7', setup: { registers: { A: 7 } }, expect: { registers: { A: 49 } } },
       { name: '9', setup: { registers: { A: 9 } }, expect: { registers: { A: 81 } } },
+    ],
+  },
+  {
+    id: 'jump-tables',
+    title: 'Jump tables',
+    module: 'Data structures',
+    intro: 'A table of addresses lets one number choose which piece of code runs, like a `switch` statement.',
+    content: [
+      { type: 'text', text: 'A lookup table holds values. A jump table holds addresses: `DW case0,case1,case2` stores the address of each label as a 16-bit word. The number picks an entry, you read the address, and you jump to it. Each entry is 2 bytes, so the offset is twice the index: add the index to the table address twice.' },
+      { type: 'text', text: 'To read the word, take the low byte, then the high byte, into `DE`. Then `EX DE,HL` moves the address into `HL`, and `JP (HL)` jumps to it.' },
+      { type: 'compare', high: 'handlers = [case0, case1, case2]\nhandlers[i]()', z80: '        LD HL,table\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        ADD HL,DE\n        LD E,(HL)\n        INC HL\n        LD D,(HL)\n        EX DE,HL\n        JP (HL)\ntable:  DW case0,case1,case2\ncase0:  ; code for 0\ncase1:  ; code for 1\ncase2:  ; code for 2' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,1          ; which case: 0, 1 or 2
+        LD HL,table
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        ADD HL,DE       ; HL = table + 2 * index
+        LD E,(HL)       ; low byte of the address
+        INC HL
+        LD D,(HL)       ; high byte
+        EX DE,HL        ; HL = the address
+        JP (HL)         ; jump to it
+table:  DW case0,case1,case2
+case0:  LD A,'0'
+        RST 0x10
+        HALT
+case1:  LD A,'1'
+        RST 0x10
+        HALT
+case2:  LD A,'2'
+        RST 0x10
+        HALT`,
+        prints: '1',
+      },
+      { type: 'tip', text: 'Despite the brackets, `JP (HL)` does not read memory. It jumps to the address that is in HL.' },
+    ],
+    task: ['A holds 0, 1 or 2.', 'Use a jump table to run one of three pieces of code: 0 puts 10 in B, 1 puts 20 in B and 2 puts 30 in B.', 'Give the table the label table, and finish each case with HALT.'],
+    starterCode: startWith('A contains 0, 1 or 2', 'jump through a table of three addresses'),
+    hints: hints(
+      ['Build the table with DW, using the labels of the three pieces of code. The index must be doubled, because each entry is two bytes.', 'Read the entry low byte first, then high byte, into DE. Swap it into HL and JP (HL). Each case ends with its own HALT.'],
+      'Index the table, read the address, jump to it.',
+      `        ORG 0x8000
+        LD HL,table
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        ADD HL,DE       ; HL = table + 2 * A
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        EX DE,HL        ; HL = the address
+        JP (HL)
+table:  DW ten,twenty,thirty
+ten:    LD B,10
+        HALT
+twenty: LD B,20
+        HALT
+thirty: LD B,30
+        HALT`,
+    ),
+    tests: [
+      { name: 'case 0', setup: { registers: { A: 0 } }, expect: { registers: { B: 10 } } },
+      { name: 'case 1', setup: { registers: { A: 1 } }, expect: { registers: { B: 20 } } },
+      { name: 'case 2', setup: { registers: { A: 2 } }, expect: { registers: { B: 30 } } },
     ],
   },
 ]

@@ -45,7 +45,7 @@ function checkTest(challenge, source, test) {
   if (run.timedOut) {
     return {
       name: test.name, passed: false, output: run.output,
-      error: 'Program did not finish (missing HALT or an infinite loop?)', failures: [],
+      error: 'Program did not finish (missing HALT, an infinite loop, or interrupts left on: after EI, end with DI then HALT)', failures: [],
     }
   }
   const { expect = {} } = test
@@ -63,6 +63,9 @@ function checkTest(challenge, source, test) {
         actual: target === undefined ? 'no such label' : `called ${made} time${made === 1 ? '' : 's'}`,
       })
     }
+  }
+  if (expect.frames !== undefined && run.machine.frames !== expect.frames) {
+    failures.push({ what: 'frames waited', expected: String(expect.frames), actual: String(run.machine.frames) })
   }
   const regs = run.machine.getRegisters()
   for (const [name, want] of Object.entries(expect.registers || {})) {
