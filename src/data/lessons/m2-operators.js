@@ -279,7 +279,7 @@ export default [
         LD C,L
         HALT`,
       },
-      { type: 'tip', text: 'Changing `B` changes `BC` and vice versa: they are the same storage. There is no `LD BC,HL`, so copy a pair as two 8-bit loads.' },
+      { type: 'tip', text: 'Changing `B` changes `BC` and vice versa: they are the same storage. You cannot copy one of these pairs straight into another (there is no `LD HL,BC` or `LD BC,HL`), so use two 8-bit loads: `LD H,B` and `LD L,C` copy BC into HL.' },
     ],
     task: ['Registers BC and DE hold 16-bit numbers.', 'Put BC + DE + 1000 into register HL. The total fits in 16 bits.'],
     starterCode: startWith('BC and DE contain 16-bit numbers'),
@@ -362,9 +362,9 @@ export default [
         HALT`,
       },
       { type: 'text', text: '`RLCA` and `RRCA` work only on A. For any other register use `RLC r` and `RRC r`, for example `RLC B`. Rotating eight times brings a byte back to where it started.' },
-      { type: 'tip', text: 'Rotating a byte by 4 places swaps its two halves (nibbles): `0x3C` becomes `0xC3`. Rotating left or right by 4 gives the same answer, because 4 + 4 = 8.' },
+      { type: 'tip', text: 'Rotating a byte by 4 places swaps its two halves (nibbles): 60 (`0011 1100`) becomes 195 (`1100 0011`). Rotating left or right by 4 gives the same answer, because 4 + 4 = 8.' },
     ],
-    task: ['A holds a byte such as 0x3C.', 'Swap its two nibbles, so 0x3C becomes 0xC3 and 0x12 becomes 0x21.', 'Use rotates only.'],
+    task: ['A holds a byte, such as 60 (0011 1100 in binary).', 'Swap its left four bits with its right four bits, so 60 becomes 195 (1100 0011) and 18 (0001 0010) becomes 33 (0010 0001).', 'Use rotates only.'],
     starterCode: startWith('A contains a byte', 'swap its high and low 4 bits'),
     hints: hints(
       ['Four rotations in the same direction move the low four bits to the top and the top four to the bottom.', 'RRCA rotates A one place right, so four of them in a row do the job.'],
@@ -377,10 +377,10 @@ export default [
         HALT`,
     ),
     tests: [
-      { name: '0x12', setup: { registers: { A: 0x12 } }, expect: { registers: { A: 0x21 } } },
-      { name: '0xAB', setup: { registers: { A: 0xab } }, expect: { registers: { A: 0xba } } },
-      { name: '0xF0', setup: { registers: { A: 0xf0 } }, expect: { registers: { A: 0x0f } } },
-      { name: '0x00', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
+      { name: '18 becomes 33', setup: { registers: { A: 18 } }, expect: { registers: { A: 33 } } },
+      { name: '171 becomes 186', setup: { registers: { A: 171 } }, expect: { registers: { A: 186 } } },
+      { name: '240 becomes 15', setup: { registers: { A: 240 } }, expect: { registers: { A: 15 } } },
+      { name: '0 stays 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
     ],
   },
   {
@@ -389,18 +389,19 @@ export default [
     module: 'Arithmetic and bits',
     intro: '`RL` and `RR` rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
     content: [
+      { type: 'text', text: 'The names are short for what each instruction does. `RL` is "rotate left" and `RR` is "rotate right". `RLA` and `RRA` are "rotate left accumulator" and "rotate right accumulator" (the accumulator is A). `SLA` is "shift left arithmetic", `SRA` is "shift right arithmetic" and `SRL` is "shift right logical". An arithmetic right shift keeps the top bit, which holds the sign of a signed number; a logical right shift fills it with 0.' },
       { type: 'text', text: '`RL r` rotates a register left but, instead of wrapping the top bit round, it puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` does the same to the right. `RLA` and `RRA` are the one-byte versions for A. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
       { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD HL,0x01C0    ; 448
-        SLA L           ; L = 0x80, and the lost top bit (1) is in Carry
-        RL H            ; H = 0x03: the carry came in at the bottom
-        HALT            ; HL = 0x0380, which is 896`,
+        LD HL,448       ; H = 1, L = 192
+        SLA L           ; L = 128, and the lost top bit (1) is in Carry
+        RL H            ; H = 3: the carry came in at the bottom
+        HALT            ; HL = 3 * 256 + 128 = 896`,
       },
       { type: 'text', text: 'Halving goes the other way, from the high byte to the low byte: `SRL H` first, so its bottom bit drops into Carry, then `RR L` to bring that bit in at the top of the low byte.' },
-      { type: 'tip', text: '`SRA r` is a right shift that keeps the top bit instead of filling with 0, so it halves a signed number: -8 (`0xF8`) becomes -4 (`0xFC`). `SRL` would turn it into 124.' },
+      { type: 'tip', text: '`SRA r` is a right shift that keeps the top bit instead of filling with 0, so it halves a signed number: -8 (the byte 248, `1111 1000`) becomes -4 (252, `1111 1100`). `SRL` would turn it into 124.' },
     ],
     task: ['HL holds a 16-bit number.', 'Halve it (rounding down), leaving the answer in HL.', 'Use shifts and rotates, not repeated subtraction.'],
     starterCode: startWith('HL contains a 16-bit number'),
@@ -413,10 +414,10 @@ export default [
         HALT`,
     ),
     tests: [
-      { name: '0x0102', setup: { registers: { HL: 0x0102 } }, expect: { registers: { HL: 0x0081 } } },
-      { name: '0x8000', setup: { registers: { HL: 0x8000 } }, expect: { registers: { HL: 0x4000 } } },
-      { name: '0xFFFF', setup: { registers: { HL: 0xffff } }, expect: { registers: { HL: 0x7fff } } },
-      { name: '1', setup: { registers: { HL: 1 } }, expect: { registers: { HL: 0 } } },
+      { name: '258 becomes 129', setup: { registers: { HL: 258 } }, expect: { registers: { HL: 129 } } },
+      { name: '32768 becomes 16384', setup: { registers: { HL: 32768 } }, expect: { registers: { HL: 16384 } } },
+      { name: '65535 becomes 32767', setup: { registers: { HL: 65535 } }, expect: { registers: { HL: 32767 } } },
+      { name: '1 becomes 0', setup: { registers: { HL: 1 } }, expect: { registers: { HL: 0 } } },
     ],
   },
   {
@@ -460,13 +461,16 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'Binary-coded decimal keeps one decimal digit in each half of a byte. `DAA` repairs the result of adding two of them.',
     content: [
-      { type: 'text', text: 'Scores, clocks and money are decimal. In binary-coded decimal (BCD) each nibble (4 bits) holds one digit 0-9, so 47 is stored as the byte `0x47`. Plain `ADD` knows nothing about this: `0x19 + 0x28` gives `0x41`, not `0x47`. `DAA` ("decimal adjust accumulator") straight after the `ADD` (or `SUB`) fixes the answer up.' },
+      { type: 'text', text: 'Scores, clocks and money are shown to people in decimal. To print an ordinary binary number the program first has to work out its digits, which is slow on a processor with no divide instruction. Binary-coded decimal (BCD) avoids that: each half of a byte (4 bits, called a nibble) holds one digit from 0 to 9, so the digits are always ready to read.' },
+      { type: 'text', text: 'Hex is the handy way to write a BCD byte, because each hex digit is one nibble. The number 47 in BCD is the byte `0x47` (`0100 0111`: a 4, then a 7). It is not the ordinary binary number 47.' },
+      { type: 'text', text: 'The catch is that `ADD` does not know about BCD. It adds in binary, where a nibble counts up to 15 before it carries, not 9. So 19 + 28, written `0x19 + 0x28`, gives `0x41`, which reads as 41. The right answer is 47.' },
+      { type: 'text', text: 'That is the point of `DAA` ("decimal adjust accumulator"): it corrects A so that it is valid BCD again. It adds 6 to a nibble that went past 9 or carried, skipping the six values (10 to 15) that decimal does not use. Here 9 + 8 = 17 carried out of the low nibble, so `DAA` adds 6 and `0x41` becomes `0x47`. Use it straight after `ADD` or `SUB`; it works only on A.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD A,0x19       ; the number 19 in BCD
-        ADD A,0x28      ; binary result 0x41
-        DAA             ; adjusted to 0x47, which is 47 in BCD
+        LD A,0x19       ; BCD 19
+        ADD A,0x28      ; A = 0x41: wrong in decimal
+        DAA             ; A = 0x47: BCD 47, correct
         HALT`,
       },
       { type: 'tip', text: 'DAA also sets the Carry flag when the decimal result passes 99, so you can chain it across bytes with `ADC` just like binary arithmetic.' },
