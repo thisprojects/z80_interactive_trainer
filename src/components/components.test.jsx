@@ -282,11 +282,17 @@ describe('LessonPane', () => {
     expect(screen.getByText('A tip.')).toBeInTheDocument()
     expect(screen.getByText('In a high-level language')).toBeInTheDocument()
     expect(screen.getByText('H1')).toBeInTheDocument()
-    expect(screen.getByText('hi\\n')).toBeInTheDocument() // printed newline is shown escaped
+    expect(screen.getByText('hi')).toBeInTheDocument() // the final newline of output is not shown
     expect(screen.getByText('(nothing)')).toBeInTheDocument()
     expect(screen.getByText('Do it')).toBeInTheDocument()
     expect(screen.queryByText('secret')).not.toBeInTheDocument()
     expect(screen.queryByText(/Done/)).not.toBeInTheDocument()
+  })
+  it('shows output of several lines on several lines, not as \\n', () => {
+    const two = { ...lesson, content: [{ type: 'code', code: 'LD A,1', prints: '1\n2\n' }] }
+    render(<LessonPane lesson={two} index={0} total={1} done={false} />)
+    const shown = screen.getByText((_, el) => el.tagName === 'CODE' && el.textContent === '1\n2')
+    expect(shown).toHaveClass('whitespace-pre', 'block')
   })
   it('marks a finished lesson', () => {
     show({ done: true })

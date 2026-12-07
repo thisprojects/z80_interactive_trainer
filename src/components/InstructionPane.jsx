@@ -9,7 +9,7 @@ const DIFFICULTY_STYLE = {
 
 export default function InstructionPane({ challenge, done = false, buildsOn = [] }) {
   return (
-    <aside aria-label="Instructions" className="min-w-0 space-y-5 overflow-y-auto bg-slate-900 p-4">
+    <aside key={challenge.id} aria-label="Instructions" className="min-w-0 space-y-5 overflow-y-auto bg-slate-900 p-4">
       <header>
         <div className="mb-1 flex gap-2 text-xs uppercase tracking-wide">
           <span className={`rounded px-2 py-0.5 ${DIFFICULTY_STYLE[challenge.difficulty] ?? DIFFICULTY_STYLE.beginner}`}>{challenge.difficulty}</span>

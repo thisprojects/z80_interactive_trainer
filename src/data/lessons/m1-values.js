@@ -18,6 +18,7 @@ export default [
         caption: 'Anything after a `;` is a comment for humans. Every program starts with `ORG 0x8000` and ends with `HALT`.',
       },
       { type: 'tip', text: 'The processor runs one instruction after another from the top. Without `HALT` it would carry on into whatever bytes come next.' },
+      { type: 'tip', text: 'Programs in this trainer finish with `HALT`. On a real Spectrum you would finish with `RET` instead, to get back to BASIC. The trainer accepts that too, and you will meet `RET` with subroutines.' },
     ],
     task: ['Make register A hold 42 and register D hold 9 when the program ends.'],
     starterCode: START,
@@ -37,7 +38,7 @@ export default [
     module: 'Values and registers',
     intro: '`LD` can also copy one register into another, which is how you move values around.',
     content: [
-      { type: 'text', text: 'The second half of `LD` does not have to be a number. It can be another register, and then the value is copied across. The register you copy from is left untouched.' },
+      { type: 'text', text: 'Write a second register where the number would go. As before, the register on the left receives the value.' },
       { type: 'compare', high: 'c = b', z80: 'LD C,B' },
       {
         type: 'code',
@@ -48,6 +49,7 @@ export default [
         HALT            ; A, B and C all hold 10`,
       },
       { type: 'tip', text: 'It is a copy, not a move: after `LD B,A`, register A still holds its value.' },
+      { type: 'tip', text: 'A register you have not loaded holds whatever was left in it, which may not be 0. The tests start with leftover values in the registers and in unused memory, so set everything your program relies on.' },
     ],
     task: ['Register B already holds a number. Copy it into both C and D.', 'B must still hold its original value at the end.'],
     starterCode: startWith('B already contains a value'),
@@ -77,11 +79,11 @@ export default [
         rows: [
           ['Decimal', 'nothing, just the digits', '65'],
           ['Hexadecimal', 'start with 0x or $, or end with h', '0x41   $41   41h'],
-          ['Binary', 'start with 0b or %', '0b01000001   %01000001'],
+          ['Binary', 'start with %', '%01000001'],
           ['Character', 'one character in single quotes', "'A'"],
         ],
       },
-      { type: 'text', text: 'The mark is what tells the assembler which kind of number it is reading. Without it, `41` means decimal 41, not hex, and `10` is ten, not two. So `0x41` and `$41` are hex, `0b101` and `%101` are binary, and `101` on its own is one hundred and one. Pick one style and stick with it; this course mostly uses `0x` for hex and `%` for binary.' },
+      { type: 'text', text: 'The mark is what tells the assembler which kind of number it is reading. Without it, `41` means decimal 41, not hex, and `10` is ten, not two. So `0x41` and `$41` are hex, `%101` is binary, and `101` on its own is one hundred and one. Pick one style and stick with it; this course mostly uses `0x` for hex and `%` for binary.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -97,7 +99,7 @@ export default [
     task: ['Put the hexadecimal number 7F in register A.', 'Put the binary number 10101010 in register B.', 'Put the character code for the letter Q in register C. Its ASCII code is 81 (0x51), so you can write the number or the character.'],
     starterCode: START,
     hints: hints(
-      ['A hexadecimal number starts with 0x (or $), a binary number with 0b (or %), and a character goes in quotes.', 'You can write the number directly in the LD instruction in whichever form you like.'],
+      ['A hexadecimal number starts with 0x (or $), a binary number with %, and a character goes in quotes.', 'You can write the number directly in the LD instruction in whichever form you like.'],
       'Three loads, each written in the form the task used.',
       `        ORG 0x8000
         LD A,0x7F       ; hexadecimal
@@ -105,13 +107,13 @@ export default [
         LD C,'Q'        ; character
         HALT`,
     ),
-    tests: [{ name: 'A = 0x7F, B = 0b10101010, C = "Q"', expect: { registers: { A: 0x7f, B: 0xaa, C: 0x51 } } }],
+    tests: [{ name: 'A = 0x7F, B = %10101010, C = "Q"', expect: { registers: { A: 0x7f, B: 0xaa, C: 0x51 } } }],
   },
   {
     id: 'bits-and-bytes',
     title: 'Bits and bytes: why 0 to 255?',
     module: 'Values and registers',
-    intro: 'A byte is 8 bits, and 8 bits can make 256 different patterns. That is why a register holds 0 to 255.',
+    intro: 'Registers hold whole numbers from 0 to 255. This lesson shows where that limit comes from.',
     content: [
       { type: 'text', text: 'Computers store everything in binary, a counting system with only two digits, 0 and 1. One binary digit is called a bit. A group of 8 bits is called a byte, and each 8-bit register on the Z80 holds exactly one byte.' },
       { type: 'text', text: 'Each bit in a byte is worth a different amount, doubling as you move left. A number is the total of the bits that are 1.' },
@@ -129,7 +131,7 @@ export default [
         LD C,%00000000  ; every bit off: 0
         HALT`,
       },
-      { type: 'tip', text: 'A single register such as A or B is 8 bits wide, so it can never hold 256 or more. There are only 256 patterns, and they are used up by 0 to 255. Registers can also be joined in pairs (BC, DE and HL) to make 16-bit registers, which hold much bigger numbers. You will meet them later.' },
+      { type: 'tip', text: 'A single register such as A or B is 8 bits wide, so it can never hold 256 or more. Registers can also be joined in pairs (BC, DE and HL) to make 16-bit registers, which hold much bigger numbers. You will meet them later.' },
     ],
     task: ['Put the largest number a byte can hold in register A.', 'Put the smallest number a byte can hold in register B.', 'Put the decimal equivalent of the byte 00010000 in register C.'],
     starterCode: START,

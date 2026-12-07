@@ -76,7 +76,7 @@ add_twice:
       },
       { type: 'tip', text: 'To call a subroutine on a different pair of values, move them into the agreed registers first. If you need an earlier result later, park it in a register the subroutine does not use.' },
     ],
-    task: ['A, B, C and D hold four numbers.', 'Write a subroutine called average that leaves the average of A and B, (A + B) / 2 rounded down, in A. A + B is at most 255.', 'Use it to find the average of (the average of A and B) and (the average of C and D), leaving the result in A. You must call average at least twice.'],
+    task: ['A, B, C and D hold four numbers.', 'Write a subroutine called average that leaves the average of A and B, (A + B) / 2 rounded down, in A. A + B and C + D are each at most 255.', 'Use it to find the average of (the average of A and B) and (the average of C and D), leaving the result in A. You must call average at least twice.'],
     starterCode: startWith('A, B, C and D contain numbers', 'subroutines go after HALT'),
     requires: { call: { label: 'average', min: 2 } },
     hints: hints(
@@ -155,8 +155,7 @@ average:
         CALL 0x1601     ; open the main screen channel
         LD B,7
         CALL noisy      ; uses B as a counter inside
-        LD A,B
-        LD C,A
+        LD C,B
         LD B,0
         CALL 0x2D2B
         CALL 0x2DE3     ; still 7, because noisy saved it
@@ -183,8 +182,7 @@ again:  LD A,'.'
         LD A,2
         CALL 0x1601     ; open the main screen channel
         CALL stars
-        LD A,B
-        LD C,A
+        LD C,B
         LD B,0
         CALL 0x2D2B
         CALL 0x2DE3     ; B must still be the count
@@ -209,7 +207,7 @@ more:   LD A,'*'
     module: 'Subroutines',
     intro: 'HL is the pair most instructions work with, so you often calculate in DE and then swap. `EX DE,HL` does it in one instruction.',
     content: [
-      { type: 'text', text: 'Of the three register pairs, HL is the most capable. Any register can be read or written through `(HL)`, and `ADD HL,rr`, `SBC HL,rr` and `JP (HL)` all work on it. DE can address memory only through `LD A,(DE)` and `LD (DE),A`. So when a value you want to use that way ends up in DE, you swap. When an address ends up in DE, `EX DE,HL` swaps the two pairs in one instruction, which is much shorter than pushing and popping.' },
+      { type: 'text', text: 'Of the three register pairs, HL is the most capable. Any register can be read or written through `(HL)`, and `ADD HL,rr`, `SBC HL,rr` and `JP (HL)` all work on it. DE can address memory only through `LD A,(DE)` and `LD (DE),A`. So when an address, or a number you want to add to, ends up in DE, you move it into HL. `EX DE,HL` swaps the two pairs in one instruction, which is much shorter than pushing and popping.' },
       { type: 'compare', high: 'hl, de = de, hl', z80: 'EX DE,HL' },
       {
         type: 'code',
@@ -219,9 +217,9 @@ more:   LD A,'*'
         EX DE,HL        ; DE = 0x5678, HL = 0x1234
         HALT`,
       },
-      { type: 'tip', text: '`EX (SP),HL` swaps HL with the 16-bit value on top of the stack, leaving SP where it was. You will not need it in this course.' },
+      { type: 'tip', text: '`EX (SP),HL` swaps HL with the 16-bit value on top of the stack, leaving SP where it was. The last lesson of this module puts it to work.' },
     ],
-    task: ['DE holds the address of a byte in memory, and HL holds a 16-bit number that must end up in DE.', 'Read the byte at the address in DE into A.', 'Finish with HL holding the address and DE holding the number.'],
+    task: ['DE holds the address of a byte in memory, and HL holds a 16-bit number.', 'Read the byte at the address in DE into A.', 'Finish with HL holding the address and DE holding the number.'],
     starterCode: startWith('DE contains an address', 'HL contains a number to keep'),
     hints: hints(
       ['The task wants the address in HL and the number in DE, which is a swap.', 'EX DE,HL does that in one instruction. Then read through (HL).'],
@@ -265,6 +263,7 @@ more:   LD A,'*'
         prints: '6',
       },
       { type: 'tip', text: 'It is much quicker than pushing and popping three registers. The catch is that you only get one spare set, so use it for one job at a time.' },
+      { type: 'tip', text: 'On a Spectrum the ROM uses the spare set too: printing changes `BC\'`, `DE\'` and `AF\'`, so do not keep anything there across a `RST 0x10`. A program called from BASIC must also leave `HL\'` as it found it.' },
     ],
     task: ['BC, DE and HL hold values that must still be there when the program ends.', 'Use the spare registers (EXX) to work out 7 + 8 and leave 15 in register A.'],
     starterCode: startWith('BC, DE and HL contain values to keep'),
@@ -283,6 +282,72 @@ more:   LD A,'*'
     tests: [
       { name: 'mixed values', setup: { registers: { BC: 0x1234, DE: 0x5678, HL: 0x9abc } }, expect: { registers: { A: 15, BC: 0x1234, DE: 0x5678, HL: 0x9abc } } },
       { name: 'all zero', setup: { registers: { BC: 0, DE: 0, HL: 0 } }, expect: { registers: { A: 15, BC: 0, DE: 0, HL: 0 } } },
+    ],
+  },
+  {
+    id: 'inline-data',
+    title: 'Data after the CALL: EX (SP),HL',
+    module: 'Subroutines',
+    intro: 'A subroutine can read data written straight after the `CALL`, because the return address points at it.',
+    content: [
+      { type: 'text', text: '`CALL` pushes the address of whatever comes next. Usually that is the next instruction, but you can put data there instead, as long as the subroutine moves the return address past it. `EX (SP),HL` swaps HL with the top of the stack: HL now points at the data, and the old HL is parked on the stack. Read the data with HL, then swap again. That restores HL and leaves the new return address for `RET`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        CALL say
+        DB "Hi ",0      ; the text sits right after the CALL
+        CALL say
+        DB "there",0
+        HALT
+
+say:    EX (SP),HL      ; HL = where the text starts
+next:   LD A,(HL)
+        INC HL
+        OR A
+        JR Z,done       ; HL is now just past the 0
+        RST 0x10
+        JR next
+done:   EX (SP),HL      ; HL restored, return address moved on
+        RET`,
+        prints: 'Hi there',
+      },
+      { type: 'tip', text: 'Move HL past every byte of the data. Leave it one short and the processor runs a byte of your data as an instruction.' },
+    ],
+    task: [
+      'Write a subroutine called total. After each CALL to it comes a count byte, then that many numbers. It returns their sum in A and carries on after the last number. It must not change BC or HL.',
+      'Call it with the numbers 10, 20 and 30 and copy the answer to B. Then call it with 5 and 6, leaving that answer in A.',
+      'Give the first DB line after a CALL the label first, and the other the label second, so that the tests can try other numbers.',
+    ],
+    starterCode: startWith('CALL total, then a labelled DB count,numbers...'),
+    requires: { call: { label: 'total', min: 2 } },
+    hints: hints(
+      ['The first call is followed by first: DB 3,10,20,30 and the second by second: DB 2,5,6.', 'Start with EX (SP),HL, read the count into B, step HL on, and add (HL) that many times.', 'B is your loop counter, so PUSH BC after the first EX (SP),HL and POP BC before the second.'],
+      'Swap, save BC, add up, restore BC, swap back.',
+      `        ORG 0x8000
+        CALL total
+first:  DB 3,10,20,30
+        LD B,A          ; first answer
+        CALL total
+second: DB 2,5,6
+        HALT
+
+total:  EX (SP),HL      ; HL = the count byte
+        PUSH BC
+        LD B,(HL)
+        INC HL
+        XOR A
+more:   ADD A,(HL)
+        INC HL          ; ends just past the last number
+        DJNZ more
+        POP BC
+        EX (SP),HL
+        RET`,
+    ),
+    tests: [
+      { name: '60 and 11', setup: { registers: { C: 0x5a, HL: 0x1234 } }, expect: { registers: { B: 60, C: 0x5a, A: 11, HL: 0x1234 } } },
+      { name: 'other numbers in the same places; BC and HL kept', setup: { registers: { C: 0xc3, HL: 0xbeef }, memory: { first: [3, 1, 2, 3], second: [2, 100, 50] } }, expect: { registers: { B: 6, C: 0xc3, A: 150, HL: 0xbeef } } },
     ],
   },
 ]

@@ -7,7 +7,7 @@ export default [
     module: 'Control flow',
     intro: 'Instructions normally run top to bottom. A jump sends the processor somewhere else.',
     content: [
-      { type: 'text', text: 'A label is a name for a place in your program, written at the start of a line with a colon: `skip:`. A jump instruction moves the processor to a label instead of the next line. `JP label` can reach anywhere. `JR label` ("jump relative") is shorter and faster but only reaches about 128 bytes either way, which is plenty for most loops and decisions.' },
+      { type: 'text', text: 'A label is a name for a place in your program, written at the start of a line with a colon: `skip:`. A jump instruction moves the processor to a label instead of the next line. `JP label` can reach anywhere. `JR label` ("jump relative") is one byte shorter, but only reaches about 128 bytes either way, which is plenty for most loops and decisions. Shorter does not always mean faster: a `JR` that jumps takes slightly longer than a `JP`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -71,10 +71,10 @@ skip:   HALT`,
 done:   HALT`,
     ),
     tests: [
-      { name: 'A = 10', setup: { registers: { A: 10 } }, expect: { registers: { B: 1 } } },
-      { name: 'A = 11', setup: { registers: { A: 11 } }, expect: { registers: { B: 0 } } },
-      { name: 'A = 0', setup: { registers: { A: 0 } }, expect: { registers: { B: 0 } } },
-      { name: 'A = 255', setup: { registers: { A: 255 } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 10', setup: { registers: { B: 0, A: 10 } }, expect: { registers: { B: 1 } } },
+      { name: 'A = 11', setup: { registers: { B: 0, A: 11 } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 0', setup: { registers: { B: 0, A: 0 } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 255', setup: { registers: { B: 0, A: 255 } }, expect: { registers: { B: 0 } } },
     ],
   },
   {
@@ -162,10 +162,10 @@ done:   HALT`,
 done:   HALT`,
     ),
     tests: [
-      { name: 'A = 0x80', setup: { registers: { A: 0x80 } }, expect: { registers: { B: 1 } } },
-      { name: 'A = 0x7F', setup: { registers: { A: 0x7f } }, expect: { registers: { B: 0 } } },
-      { name: 'A = 0xFF', setup: { registers: { A: 0xff } }, expect: { registers: { B: 1 } } },
-      { name: 'A = 0', setup: { registers: { A: 0 } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 0x80', setup: { registers: { B: 0, A: 0x80 } }, expect: { registers: { B: 1 } } },
+      { name: 'A = 0x7F', setup: { registers: { B: 0, A: 0x7f } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 0xFF', setup: { registers: { B: 0, A: 0xff } }, expect: { registers: { B: 1 } } },
+      { name: 'A = 0', setup: { registers: { B: 0, A: 0 } }, expect: { registers: { B: 0 } } },
     ],
   },
   {
@@ -207,11 +207,60 @@ no:     HALT`,
 done:   HALT`,
     ),
     tests: [
-      { name: 'A = 9', setup: { registers: { A: 9 } }, expect: { registers: { B: 0 } } },
-      { name: 'A = 10', setup: { registers: { A: 10 } }, expect: { registers: { B: 1 } } },
-      { name: 'A = 15', setup: { registers: { A: 15 } }, expect: { registers: { B: 1 } } },
-      { name: 'A = 20', setup: { registers: { A: 20 } }, expect: { registers: { B: 1 } } },
-      { name: 'A = 21', setup: { registers: { A: 21 } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 9', setup: { registers: { B: 0, A: 9 } }, expect: { registers: { B: 0 } } },
+      { name: 'A = 10', setup: { registers: { B: 0, A: 10 } }, expect: { registers: { B: 1 } } },
+      { name: 'A = 15', setup: { registers: { B: 0, A: 15 } }, expect: { registers: { B: 1 } } },
+      { name: 'A = 20', setup: { registers: { B: 0, A: 20 } }, expect: { registers: { B: 1 } } },
+      { name: 'A = 21', setup: { registers: { B: 0, A: 21 } }, expect: { registers: { B: 0 } } },
+    ],
+  },
+  {
+    id: 'signed-overflow',
+    title: 'Signed numbers and overflow',
+    module: 'Control flow',
+    intro: 'Read a byte as -128 to 127 and the Carry flag no longer says when an answer is wrong. The P/V flag does.',
+    content: [
+      { type: 'text', text: 'Add 100 and 100. As unsigned bytes the answer, 200, fits, so Carry stays clear. But 200 is the same pattern of bits as -56, so as signed numbers the answer is wrong. This is called overflow, and after `ADD`, `SUB` or `CP` the P/V flag reports it. `JP PE,label` jumps if there was overflow and `JP PO,label` jumps if there was none. These two conditions work with `JP` but not with `JR`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,100
+        ADD A,100       ; signed, the answer does not fit
+        JP PE,bad       ; P/V set: overflow
+        LD A,'Y'
+        JR show
+bad:    LD A,'N'
+show:   RST 0x10        ; prints N
+        HALT`,
+        prints: 'N',
+      },
+      { type: 'text', text: 'Overflow matters when you compare signed numbers. `JR C` compares them as unsigned, so it thinks -1 (255) is bigger than 1. For a signed comparison, subtract and look at the sign of the answer: `JP M,label` jumps if bit 7 of the result is 1 (minus), and `JP P,label` if it is 0 (plus). When there was overflow the sign is backwards, so flip it first with `XOR 0x80`:' },
+      { type: 'compare', high: 'if a < b:      # signed\n    ...', z80: '        SUB B\n        JP PO,sign_ok\n        XOR 0x80        ; overflow: put the sign right\nsign_ok:\n        JP P,done       ; plus: a was not less than b\n        ; the body goes here\ndone:' },
+      { type: 'tip', text: 'After logic instructions such as `OR A` the same flag means something else: parity. `JP PE` then jumps if the result has an even number of 1 bits.' },
+    ],
+    task: ['A and B hold signed numbers from -128 to 127. C is 0 to start with.', 'If A is less than B, put 1 in C. Otherwise leave C alone.'],
+    starterCode: startWith('C starts at 0, A and B contain signed numbers'),
+    hints: hints(
+      ['CP B followed by JR C compares unsigned numbers, which is wrong for negative ones.', 'Subtract B from A, then use JP PO to skip the correction. If there was overflow, XOR 0x80 turns the sign round.', 'After that, JP P means A was not less than B.'],
+      'Subtract, correct the sign if there was overflow, then test it.',
+      `        ORG 0x8000
+        SUB B
+        JP PO,sign_ok   ; no overflow: the sign is right
+        XOR 0x80        ; overflow: flip the sign
+sign_ok:
+        JP P,done       ; plus: A was not less than B
+        LD C,1
+done:   HALT`,
+    ),
+    tests: [
+      { name: '5 < 10', setup: { registers: { C: 0, A: 5, B: 10 } }, expect: { registers: { C: 1 } } },
+      { name: '-5 < 3', setup: { registers: { C: 0, A: 251, B: 3 } }, expect: { registers: { C: 1 } } },
+      { name: '3 is not below -5', setup: { registers: { C: 0, A: 3, B: 251 } }, expect: { registers: { C: 0 } } },
+      { name: '-100 < 100', setup: { registers: { C: 0, A: 156, B: 100 } }, expect: { registers: { C: 1 } } },
+      { name: '100 is not below -100', setup: { registers: { C: 0, A: 100, B: 156 } }, expect: { registers: { C: 0 } } },
+      { name: 'equal', setup: { registers: { C: 0, A: 7, B: 7 } }, expect: { registers: { C: 0 } } },
     ],
   },
 ]

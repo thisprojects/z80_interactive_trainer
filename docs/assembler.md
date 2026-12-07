@@ -14,8 +14,9 @@ msg:    DB "Hi",0
 ```
 
 - Mnemonics, registers, labels and directives are not case-sensitive.
-- One instruction per line. Indented lines need a colon on any label. An un-indented word that is not an instruction is read as a label, except that the name of an unsupported instruction on its own (`INI`, `RETN`...) is an error so it is never silently ignored; `ini EQU 5` or `ini: NOP` is still a label.
+- One instruction per line. Indented lines need a colon on any label. An un-indented word that is not an instruction is read as a label, except that the name of an unsupported instruction on its own (`INI`, `RETN`...) is an error so it is never silently ignored.
 - Labels cannot be named like a register or condition: `A B C D E H L AF BC DE HL SP IX IY NZ Z NC PO PE P M`.
+- Nor can they be named like an instruction, a directive or another word `pasmo` keeps for itself, such as `add`, `end`, `high`, `mod`, `if`, `local`, `i` or `ixh`.
 - A label can only be defined once. `EQU` constants share the same namespace.
 
 ## Numbers, characters and expressions
@@ -24,11 +25,11 @@ msg:    DB "Hi",0
 | --- | --- |
 | Decimal | `42` |
 | Hexadecimal | `0x2A`, `$2A`, `2Ah` (a leading digit is required: `0FFh`) |
-| Binary | `0b101010`, `%101010` |
+| Binary | `%101010`. `0b101010` is also accepted, but `pasmo` rejects it, so the course does not use it |
 | Character | `'A'`, `"A"` (one character; escapes `\n \r \t \0 \\ \' \"`) |
 | Current address | `$` |
 
-Operators, lowest to highest precedence: `|`, `^`, `&`, `<<` `>>`, `+` `-`, `*` `/`, then unary `- + ~` and parentheses. Division truncates. Shift counts must be 0-31 and dividing by zero is an error. There is no modulo operator (`%` introduces a binary number).
+Operators, lowest to highest precedence: `|`, `^`, `&`, `+` `-`, `*` `/` `<<` `>>`, then unary `- + ~` and parentheses. This follows `pasmo`: shifts bind as tightly as `*`, and `/` and `>>` treat their operands as unsigned 16-bit numbers, dropping any remainder. A `-` or `~` at the start of a sum must not be followed by `+` or `-` at the same level (`-1+2` is an error: write `(-1)+2` or `-(1+2)`), because `pasmo` applies the sign to the whole sum. As in `pasmo`, the sign straight after `IX` or `IY` in an offset belongs to the first term only: `(IX-2+1)` is offset -1. Shift counts must be 0-31 and dividing by zero is an error. There is no modulo operator (`%` introduces a binary number).
 
 An operand that is wholly in parentheses is a memory address: `LD A,(0x9000)` reads memory, but `LD A,(1+2)*3` is the number 9.
 
@@ -38,7 +39,7 @@ An operand that is wholly in parentheses is a memory address: `LD A,(0x9000)` re
 | --- | --- |
 | `ORG n` | Set the address of the following bytes (0-65535). The default is `0x8000`. |
 | `label EQU expr` | Define a constant. Resolved immediately when possible. |
-| `DB a,b,...` / `DEFB` | Bytes (-128..255) and `"strings"`. |
+| `DB a,b,...` / `DEFB` | Bytes (-128..255) and text: `"strings"` (with escapes; one character in double quotes can start a sum, as in `"A"+128`) or `'strings'` of two or more characters (no escapes; `''` is a quote). |
 | `DW a,b,...` / `DEFW` | 16-bit words (-32768..65535), stored little-endian. |
 | `DS n[,fill]` / `DEFS` | `n` bytes (0-65536) of `fill` (default 0). |
 | `END [label]` | Set the start address explicitly. |
@@ -79,12 +80,12 @@ Rules worth knowing:
 ## Running a program
 
 - The machine has 64 KB of RAM. The stack pointer starts at `0xF000`. All registers start at 0 unless a challenge sets them.
-- A program ends at `HALT` (with interrupts off, which is how every program starts). After 200,000 instructions it is stopped with "Program did not finish".
-- Screen output uses real ZX Spectrum ROM routines, the same ones the reference book uses. The emulator stands in for them (there is no ROM), so code at the addresses below is never run:
-  - `CALL 0x1601` (CHAN-OPEN) opens the channel numbered in A. Only channel 2, the main screen, is supported. Every program that prints starts with `LD A,2` / `CALL 0x1601`. The emulator leaves all registers alone, because the trainer preloads a task's inputs before the program runs. On a real Spectrum, call it before loading your own values.
-  - `RST 0x10` (PRINT-A-1) prints the character in A. Code 13 is a newline. Characters 32 to 126 print as themselves and other codes print `?`, because colour and cursor control codes are not emulated.
-  - `CALL 0x2D2B` (STACK-BC) hands the number in BC to the ROM, then `CALL 0x2DE3` (PRINT-FP) prints it as decimal digits, 0 to 65535. The real routines use the registers freely, so the emulator zeroes BC and HL afterwards (A and the flags are left alone, but reload A rather than relying on it).
-  - Output appears on a 40x12 text screen in the results pane and is capped at 20,000 characters.
+- A program ends at `HALT` (with interrupts off, which is how every program starts), or at a `RET` with nothing of its own on the stack, which on a Spectrum returns to BASIC. The word at `0xF000` holds that return address. After 200,000 instructions it is stopped with "Program did not finish".
+- Screen output uses real ZX Spectrum ROM routines, the same ones the reference book uses. The emulator stands in for them (there is no ROM), so code at the addresses below is never run. Running anywhere else in the ROM (below `0x4000`, apart from the interrupt handler) stops the program with an error:
+  - `CALL 0x1601` (CHAN-OPEN) opens the channel numbered in A. Only channel 2, the main screen, is supported. Every program that prints starts with `LD A,2` / `CALL 0x1601`. As on the real machine, only B, IX, IY and the shadow set come through it: A, the flags, C, DE and HL are left with what the 48K ROM leaves. Call it before loading your own values. A task that prints and takes a register as input must use B (or IX). Text printed without it is still shown here, but a task that checks output fails, and the Sandbox says why: on a Spectrum it need not reach the main screen.
+  - `RST 0x10` (PRINT-A-1) prints the character in A. Code 13 is a newline. Characters 32 to 126 print as themselves and other codes print `?`, because colour and cursor control codes are not emulated. As on the real machine it keeps BC, DE, HL and HL', but changes A, the flags, BC', DE' and AF'.
+  - `CALL 0x2D2B` (STACK-BC) hands the number in BC to the ROM, then `CALL 0x2DE3` (PRINT-FP) prints it as decimal digits, 0 to 65535. The real routines destroy A, BC, DE, HL, the flags and BC', DE', AF'. The emulator leaves in them what the 48K ROM leaves, so a program that relies on an old value fails here too.
+  - Output appears on a 32x22 text screen, the size of the Spectrum's main screen (older lines scroll off; there is no `scroll?` pause), and is capped at 20,000 characters.
 - `OUT (n),A` is accepted for port 0xFE (border and speaker), which has no visible effect. Any other port stops the program with an error, because the Spectrum has no console port.
 - Flags S, Z, H, P/V, N and C follow a real Z80 (checked against the Python `z80` package). The undocumented bits 3 and 5 are not modelled.
 
@@ -94,6 +95,8 @@ Rules worth knowing:
 - The interrupt wakes a `HALT` and runs the Spectrum ROM's handler at `0x0038`, which the emulator stands in for with `EI` / `RET`. You cannot replace it: on a real Spectrum that address is ROM, so there are no handlers of your own, no `RETI`, and no `IM 2`.
 - `HALT` with interrupts off ends the run. `HALT` with interrupts on sleeps until the next frame, so a program that has used `EI` ends with `DI` then `HALT`.
 - A test can check `frames: n`: how many frames passed.
+- Tests start with junk in A, the flags, BC, DE, HL, IX and in memory from 0x8000 that the program does not fill, because a real program cannot count on any of it being 0. Examples and the Sandbox start from 0.
+- A test that checks `SP` sees it as it was before a final `RET`, so ending with `RET` or `HALT` is judged alike.
 
 ## Cheat sheet
 

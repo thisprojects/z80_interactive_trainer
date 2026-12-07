@@ -55,8 +55,8 @@ done:   HALT`,
     intro: 'Assembly has no exceptions. A common convention is for a subroutine to return an error in the Carry flag.',
     content: [
       { type: 'text', text: 'What should a subroutine do if it cannot finish, for example when asked to divide by zero? Many Z80 programs use the Carry flag as a success/failure signal: carry clear means OK, carry set means error. The subroutine sets or clears carry just before `RET`, and the caller checks it with `JR C`.' },
-      { type: 'text', text: '`SCF` sets the carry flag. To clear it, use `OR A` (or `AND A`), which also leaves A unchanged.' },
-      { type: 'compare', high: 'try:\n    r = divide(a, b)\nexcept ZeroDivisionError:\n    show("E")', z80: '        CALL divide\n        JR C,error\n        ; use A\nerror:  ; handle it\ndivide: RET' },
+      { type: 'text', text: '`SCF` sets the carry flag and `CCF` flips it. To clear it, use `OR A` (or `AND A`), which also leaves A unchanged.' },
+      { type: 'compare', high: 'try:\n    r = divide(a, b)\nexcept ZeroDivisionError:\n    show("E")', z80: '        CALL divide\n        JR C,error\n        ; use A\n        HALT\nerror:  ; handle it\n        HALT\ndivide: ; the routine\n        RET' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -146,6 +146,7 @@ fail:   SCF             ; report the error
       { name: '0 / 5', setup: { registers: { A: 0, B: 5 } }, expect: { output: '0' } },
       { name: '255 / 1', setup: { registers: { A: 255, B: 1 } }, expect: { output: '255' } },
       { name: 'divide by zero', setup: { registers: { A: 7, B: 0 } }, expect: { output: 'E' } },
+      { name: 'divide by zero with carry clear beforehand', setup: { registers: { A: 7, B: 0, F: 0 } }, expect: { output: 'E' } },
     ],
   },
   {
@@ -167,7 +168,7 @@ fail:   SCF             ; report the error
           ['DJNZ entered with B = 0', 'the loop runs 256 times'],
         ],
       },
-      { type: 'text', text: 'To see what is happening, print! Add a print of the value inside the loop to show how it changes, run it, and compare with what you expected. Printing a number with the ROM routines destroys A, BC and HL, so wrap the print in `PUSH`/`POP` to keep them. Remove the extra prints once it works.' },
+      { type: 'text', text: 'To see what is happening, print! Add a print of the value inside the loop to show how it changes, run it, and compare with what you expected. Printing a number with the ROM routines destroys A, BC, DE, HL and the flags, so wrap the print in `PUSH`/`POP` to keep the ones you need. Remove the extra prints once it works.' },
       {
         type: 'code',
         code: `        ORG 0x8000

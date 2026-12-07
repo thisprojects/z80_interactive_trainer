@@ -8,7 +8,7 @@ export default [
     intro: 'A record groups different values in consecutive bytes. Each field sits at a fixed offset from the start.',
     content: [
       { type: 'text', text: 'To store a player you might keep health, ammo and score together as three bytes. That is a record (a "struct" in other languages). Field 0 is at the start, field 1 one byte later and so on. Name the offsets with `EQU` so the code reads like `player.score`:' },
-      { type: 'compare', high: 'player.score = player.score + 5', z80: 'SCORE   EQU 2\n        LD HL,player\n        LD DE,SCORE\n        ADD HL,DE\n        LD A,(HL)\n        ADD A,5\n        LD (HL),A\nplayer: DB 100,5,20' },
+      { type: 'compare', high: 'player.score = player.score + 5', z80: 'SCORE   EQU 2\n        LD HL,player\n        LD DE,SCORE\n        ADD HL,DE\n        LD A,(HL)\n        ADD A,5\n        LD (HL),A\n        HALT\nplayer: DB 100,5,20' },
       {
         type: 'code',
         code: `HEALTH  EQU 0           ; offsets of each field
@@ -60,7 +60,7 @@ player: DB 100,5,20     ; health, ammo, score`,
     intro: 'The index register `IX` reads and writes a field at a fixed offset without moving the pointer.',
     content: [
       { type: 'text', text: 'Stepping HL through a record is fiddly. The Z80 has two extra pointer registers, `IX` and `IY`, with a special form: `(IX+d)` is the byte `d` bytes after the address in IX (d from -128 to 127). IX never moves, so you can reach any field in any order, and the offset reads like a field name.' },
-      { type: 'compare', high: 'player.score = player.score + 5', z80: 'SCORE   EQU 2\n        LD IX,player\n        LD A,(IX+SCORE)\n        ADD A,5\n        LD (IX+SCORE),A\nplayer: DB 100,5,20' },
+      { type: 'compare', high: 'player.score = player.score + 5', z80: 'SCORE   EQU 2\n        LD IX,player\n        LD A,(IX+SCORE)\n        ADD A,5\n        LD (IX+SCORE),A\n        HALT\nplayer: DB 100,5,20' },
       {
         type: 'code',
         code: `AMMO    EQU 1
@@ -82,7 +82,7 @@ player: DB 100,5,20`,
         prints: '5',
       },
       { type: 'text', text: 'Many instructions accept `(IX+d)` where they accept `(HL)`: `LD A,(IX+d)`, `ADD A,(IX+d)`, `INC (IX+d)`, `DEC (IX+d)`, `CP (IX+d)` and `BIT 0,(IX+d)`. `LD (IX+d),n` stores a constant straight into a field.' },
-      { type: 'tip', text: '`IY` is a second index register that works in exactly the same way.' },
+      { type: 'tip', text: '`IY` is a second index register with the same instructions. On a Spectrum, leave it alone: the ROM relies on IY to find its system variables, so changing it can crash the machine when the ROM prints or handles an interrupt.' },
     ],
     task: ['Create a record called point of three bytes: x 3, y 4 and total 0.', 'Set total (offset 2) to x + y, and double y (offset 1) in place. Leave x alone.'],
     starterCode: startWith('define the record point with DB after HALT, then use IX on it'),
@@ -137,7 +137,7 @@ players: DB 100,5,20    ; health, ammo, score
       },
       { type: 'tip', text: 'Loop over a list of records with a counter in B: do the work with `(IX+field)`, add the record size to IX, and let `DJNZ` count the records.' },
     ],
-    task: ['Create a list called players of three records, each three bytes: health, ammo and score. The records are (100, 2, 20), (80, 0, 40) and (60, 7, 0).', 'Give every player 10 ammo and add 5 to their score.'],
+    task: ['Create a list called players of three records, each three bytes: health, ammo and score. The records are (100, 2, 20), (80, 0, 40) and (60, 7, 0).', 'Set every player\'s ammo to 10, and add 5 to every player\'s score.'],
     starterCode: startWith('define the list players with DB after HALT, then use IX on it'),
     hints: hints(
       ['Define players after HALT: nine DB values, three records of health, ammo and score.', 'Point IX at players, put the number of players in B and the record size in DE. Each pass changes the ammo and score fields with (IX+offset), then moves IX on to the next record.'],
@@ -162,7 +162,7 @@ players: DB 100,2,20
     ),
     tests: [
       { name: 'the given players', expect: { memory: { players: [100, 10, 25, 80, 10, 45, 60, 10, 5] } } },
-      { name: 'other values', setup: { memory: { players: [1, 1, 1, 2, 2, 2, 3, 3, 3] } }, expect: { memory: { players: [1, 10, 6, 2, 10, 7, 3, 10, 8] } } },
+      { name: 'other values', setup: { memory: { players: [1, 1, 1, 2, 2, 2, 3, 3, 3, 0, 0, 0] } }, expect: { memory: { players: [1, 10, 6, 2, 10, 7, 3, 10, 8, 0, 0, 0] } } },
     ],
   },
   {
@@ -241,7 +241,7 @@ sub_stack:
     intro: 'Instead of computing an answer, store all the answers in a table and index it.',
     content: [
       { type: 'text', text: 'When there is no instruction for what you want, or a calculation would be slow, write the answers out with `DB` and look them up. The input becomes the index: the table address plus the input is where its answer lives. Put the index in `DE` (with D = 0), add it to the table address in HL, and read `(HL)`.' },
-      { type: 'compare', high: 'powers = [1, 2, 4, 8, 16]\nresult = powers[i]', z80: '        LD HL,pow\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        LD A,(HL)\npow:    DB 1,2,4,8,16' },
+      { type: 'compare', high: 'powers = [1, 2, 4, 8, 16]\nresult = powers[i]', z80: '        LD HL,pow\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        LD A,(HL)\n        HALT\npow:    DB 1,2,4,8,16' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -261,6 +261,7 @@ sub_stack:
 pow:    DB 1,2,4,8,16`,
         prints: '8',
       },
+      { type: 'tip', text: 'Nothing stops an index running past the end of a table: you just read whatever bytes come next. If the input might be out of range, check it first. For this table, `CP 5` then `JR NC,bad` rejects 5 and above.' },
     ],
     task: ['A holds a digit from 0 to 9.', 'Replace A with its square using a lookup table. Write the table yourself with DB and give it the label squares.'],
     starterCode: startWith('A contains a digit 0-9', 'define the table after HALT'),
@@ -321,6 +322,7 @@ case2:  LD A,'2'
         prints: '1',
       },
       { type: 'tip', text: 'Despite the brackets, `JP (HL)` does not read memory. It jumps to the address that is in HL.' },
+      { type: 'tip', text: 'An index past the end of a jump table sends the processor to whatever address those bytes happen to make. Unless you are sure of the number, check it first: with three cases, `CP 3` then `JR NC,bad`.' },
     ],
     task: ['A holds 0, 1 or 2.', 'Use a jump table to run one of three pieces of code: 0 puts 10 in B, 1 puts 20 in B and 2 puts 30 in B.', 'Give the table the label table, and finish each case with HALT.'],
     starterCode: startWith('A contains 0, 1 or 2', 'jump through a table of three addresses'),
@@ -350,6 +352,167 @@ thirty: LD B,30
       { name: 'case 0', setup: { registers: { A: 0 } }, expect: { registers: { B: 10 } } },
       { name: 'case 1', setup: { registers: { A: 1 } }, expect: { registers: { B: 20 } } },
       { name: 'case 2', setup: { registers: { A: 2 } }, expect: { registers: { B: 30 } } },
+    ],
+  },
+  {
+    id: 'linked-queue',
+    title: 'A queue as a linked list',
+    module: 'Data structures',
+    intro: 'Let each item say where the next one is, and you can remove the first without moving the others.',
+    content: [
+      { type: 'text', text: 'In an array, removing the first element means shifting all the rest. A linked list stores in each item, called a node, the address of the next one. Here a node is a two-byte link followed by one byte of data, and a link of 0 means there is no next node. A queue keeps two addresses: `queue_head`, the first node, and `queue_tail`, the last. New items join at the tail and leave from the head.' },
+      { type: 'text', text: 'This program follows the links from the head and prints each job number. `LD HL,(queue_head)` fetches the address stored there, and `LD A,H` then `OR L` tests it for 0:' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,(queue_head)
+next:   LD A,H
+        OR L            ; is the link 0?
+        JR Z,done
+        LD E,(HL)
+        INC HL
+        LD D,(HL)       ; DE = the next node
+        INC HL
+        LD A,(HL)       ; this job's number
+        ADD A,'0'
+        RST 0x10        ; prints 7, 8, 9
+        EX DE,HL        ; move to the next node
+        JR next
+done:   HALT
+queue_head: DW job_a    ; the front of the queue
+job_a:      DW job_b    ; link to the next job
+            DB 7
+job_b:      DW job_c
+            DB 8
+job_c:      DW 0        ; 0: nothing follows
+            DB 9`,
+        prints: '789',
+      },
+      { type: 'tip', text: 'To remove the front node, copy its link into `queue_head`. If that link is 0 the queue is now empty, so set `queue_tail` to 0 as well, or it still points at the node you removed. `LD (queue_head),DE` stores a pair at a label.' },
+      { type: 'text', text: 'Joining works at the other end. The new node gets a link of 0, because nothing follows it. The old tail\'s link is pointed at it, and `queue_tail` moves to it. If the queue was empty there is no old tail, so the new node becomes the head as well. This program joins two jobs to an empty queue, then prints the numbers at the head and the tail:' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD DE,job_a
+        CALL enqueue
+        LD DE,job_b
+        CALL enqueue
+        LD HL,(queue_head)
+        CALL show       ; prints 7
+        LD HL,(queue_tail)
+        CALL show       ; prints 8
+        HALT
+
+show:   INC HL          ; step over the link
+        INC HL
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10
+        RET
+
+enqueue:                ; DE = the new node
+        LD H,D
+        LD L,E
+        LD (HL),0       ; its link is 0: nothing follows
+        INC HL
+        LD (HL),0
+        LD HL,(queue_tail)
+        LD A,H
+        OR L            ; was the queue empty?
+        JR Z,first
+        LD (HL),E       ; the old tail links to the new node
+        INC HL
+        LD (HL),D
+        JR joined
+first:  LD (queue_head),DE
+joined: LD (queue_tail),DE
+        RET
+
+queue_head: DW 0        ; empty to begin with
+queue_tail: DW 0
+job_a:      DW 0
+            DB 7
+job_b:      DW 0
+            DB 8`,
+        prints: '78',
+      },
+    ],
+    task: [
+      'Write a subroutine called dequeue. It removes the front job and returns its number in A. If the queue is empty it returns 0.',
+      'Call it four times and store the four answers in the four bytes called served.',
+    ],
+    starterCode: `        ORG 0x8000
+
+        ; call dequeue four times, storing A in served
+
+        HALT
+
+queue_head: DW job_a    ; the front of the queue
+queue_tail: DW job_c    ; the back of the queue
+job_a:      DW job_b    ; link to the next job
+num_a:      DB 7        ; this job's number
+job_b:      DW job_c
+num_b:      DB 8
+job_c:      DW 0        ; 0: nothing follows
+num_c:      DB 9
+served:     DS 4
+`,
+    requires: { call: { label: 'dequeue', min: 4 } },
+    hints: hints(
+      ['Start dequeue by loading HL from queue_head and testing it for 0 with LD A,H and OR L.', 'Read the link into DE, then one more INC HL reaches the job number. Store DE in queue_head.', 'If DE is 0, store it in queue_tail too. Do that before you load the number into A, because the test uses A.'],
+      'dequeue moves the head to the next node, clears the tail when the queue empties and returns the number.',
+      `        ORG 0x8000
+        CALL dequeue
+        LD (served),A
+        CALL dequeue
+        LD (served+1),A
+        CALL dequeue
+        LD (served+2),A
+        CALL dequeue
+        LD (served+3),A
+        HALT
+
+dequeue:
+        LD HL,(queue_head)
+        LD A,H
+        OR L            ; empty? then A is already 0
+        RET Z
+        LD E,(HL)
+        INC HL
+        LD D,(HL)       ; DE = the next node
+        INC HL
+        LD (queue_head),DE
+        LD A,D
+        OR E
+        JR NZ,number
+        LD (queue_tail),DE  ; now empty: clear the tail
+number: LD A,(HL)
+        RET
+
+queue_head: DW job_a    ; the front of the queue
+queue_tail: DW job_c    ; the back of the queue
+job_a:      DW job_b    ; link to the next job
+num_a:      DB 7        ; this job's number
+job_b:      DW job_c
+num_b:      DB 8
+job_c:      DW 0        ; 0: nothing follows
+num_c:      DB 9
+served:     DS 4`,
+    ),
+    tests: [
+      { name: 'three jobs, then empty', expect: { memory: { served: [7, 8, 9, 0], queue_head: [0, 0], queue_tail: [0, 0] } } },
+      { name: 'other job numbers', setup: { memory: { num_a: [200], num_b: [1], num_c: [55], served: [9, 9, 9, 9] } }, expect: { memory: { served: [200, 1, 55, 0], queue_head: [0, 0], queue_tail: [0, 0] } } },
+      {
+        name: 'a longer queue: four served, two still waiting',
+        // six nodes at 0x9000, each a link (low byte first) and a job number
+        setup: { memory: { 0x9000: [0x03, 0x90, 1, 0x06, 0x90, 2, 0x09, 0x90, 3, 0x0c, 0x90, 4, 0x0f, 0x90, 5, 0, 0, 6], queue_head: [0x00, 0x90], queue_tail: [0x0f, 0x90] } },
+        expect: { memory: { served: [1, 2, 3, 4], queue_head: [0x0c, 0x90], queue_tail: [0x0f, 0x90] } },
+      },
+      { name: 'empty from the start', setup: { memory: { 0: [0xf3, 0xaf, 0x11], queue_head: [0, 0], queue_tail: [0, 0], served: [9, 9, 9, 9] } }, expect: { memory: { served: [0, 0, 0, 0] } } },
     ],
   },
 ]

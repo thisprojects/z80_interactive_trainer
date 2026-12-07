@@ -7,7 +7,7 @@ export default [
     module: 'Waiting for the frame',
     intro: '`HALT` does not stop the machine. With interrupts on it sleeps until the next one, which makes it the simplest way to wait.',
     content: [
-      { type: 'text', text: 'Until now `HALT` has meant "the program is finished". What it really does is pause the processor until an interrupt arrives, and then carry on with the next instruction. The Spectrum\'s display hardware raises an interrupt 50 times a second, at the start of every screen frame, and `EI` ("enable interrupts") lets it through. With interrupts on, each `HALT` is a pause of exactly one frame, 1/50 of a second. A counter and a `HALT` make a delay: 25 frames is half a second.' },
+      { type: 'text', text: 'Until now `HALT` has meant "the program is finished". What it really does is pause the processor until an interrupt arrives, and then carry on with the next instruction. The Spectrum\'s display hardware raises an interrupt 50 times a second, at the start of every screen frame, and `EI` ("enable interrupts") lets it through. With interrupts on, `HALT` sleeps until the next frame begins. The first one may wait for only part of a frame, but after that a `HALT` in a short loop wakes once every 1/50 of a second. A counter and a `HALT` make a delay: 25 frames is about half a second.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -23,7 +23,7 @@ again:  LD A,'.'
         HALT            ; the end`,
         prints: '...',
       },
-      { type: 'text', text: 'Each frame interrupt runs the Spectrum ROM\'s own handler (it scans the keyboard), which then returns to your program. `DI` ("disable interrupts") switches them off again. With interrupts off, a `HALT` would never wake up on a real Spectrum, and only a reset gets out. In the trainer a `HALT` with interrupts off simply ends the program, which is how every earlier lesson finished. So a program that has used `EI` ends with `DI` followed by `HALT`.' },
+      { type: 'text', text: 'Each frame interrupt runs the Spectrum ROM\'s own handler (it scans the keyboard), which then returns to your program. `DI` ("disable interrupts") switches them off again. With interrupts off, a `HALT` would never wake up on a real Spectrum, and only a reset gets out. In the trainer a `HALT` with interrupts off simply ends the program, which is how every earlier lesson finished. So in this trainer a program that has used `EI` ends with `DI` followed by `HALT`. On a real Spectrum you would leave interrupts on and end with `RET`.' },
       { type: 'tip', text: 'When BASIC starts a machine-code program, interrupts are already on, so on a real Spectrum you only need `EI` after a `DI`. The trainer starts with them off, so every program here that waits must say `EI`.' },
       { type: 'tip', text: 'A `HALT` that never ends is a classic bug. If your program waits forever, check that you used `EI` before the loop, and that the program has a way out.' },
     ],

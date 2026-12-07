@@ -28,7 +28,7 @@ The CPU is also checked against a reference implementation: `pip install -r tool
 
 ## Documentation
 
-- [`docs/assembler.md`](docs/assembler.md): the assembler syntax, supported instructions, console ports and limits.
+- [`docs/assembler.md`](docs/assembler.md): the assembler syntax, supported instructions, screen output and limits.
 - [`docs/lessons.md`](docs/lessons.md): how to write a lesson, and how the course is organised.
 - [`docs/challenges.md`](docs/challenges.md): how to write a challenge.
 - [`docs/REVIEW.md`](docs/REVIEW.md): how correctness is verified and how to re-run each check.

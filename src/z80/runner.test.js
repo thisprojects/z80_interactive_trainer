@@ -1,3 +1,4 @@
+import { LEFTOVER } from './machine.js'
 import { describe, it, expect } from 'vitest'
 import { runProgram, runChallenge } from './runner.js'
 
@@ -42,6 +43,27 @@ describe('runChallenge requires.call', () => {
   })
 })
 
+describe('printing without opening the screen', () => {
+  const printing = [{ name: 'p', expect: { output: 'A' } }]
+  const body = "LD A,'A'\nRST 0x10\nHALT"
+  it('fails a task that checks output, and says why', () => {
+    const r = runChallenge(challenge(printing), body)
+    expect(r.passed).toBe(false)
+    expect(r.results[0].failures.map((f) => f.what)).toEqual(['screen channel'])
+    expect(r.results[0].output).toBe('A')
+  })
+  it('passes once the channel is opened', () => {
+    expect(runChallenge(challenge(printing), `LD A,2\nCALL 0x1601\n${body}`).passed).toBe(true)
+  })
+  it('counts printing that comes before the channel is opened', () => {
+    expect(runProgram("LD A,'A'\nRST 0x10\nLD A,2\nCALL 0x1601\nHALT").machine.printedUnopened).toBe(true)
+    expect(runProgram('LD BC,1\nCALL 0x2D2B\nCALL 0x2DE3\nHALT').machine.printedUnopened).toBe(true)
+  })
+  it('does not matter to a task that checks no output', () => {
+    expect(runChallenge(challenge([{ name: 'r', expect: { registers: { B: 1 } } }]), `LD B,1\n${body}`).passed).toBe(true)
+  })
+})
+
 describe('memory keyed by label', () => {
   const src = 'LD HL,(nums)\nINC HL\nLD (nums),HL\nHALT\nnums: DW 5'
   it('setup and expect can name a label the program defines', () => {
@@ -61,7 +83,7 @@ describe('memory keyed by label', () => {
 })
 
 describe('runChallenge', () => {
-  const src = 'LD A,5\nLD C,A\nLD B,0\nCALL 0x2D2B\nCALL 0x2DE3\nLD (0x9000),A\nHALT'
+  const src = 'LD A,2\nCALL 0x1601\nLD A,5\nLD C,A\nLD B,0\nCALL 0x2D2B\nCALL 0x2DE3\nLD A,5\nLD (0x9000),A\nHALT'
   it('passes when everything matches', () => {
     const r = runChallenge(challenge([{ name: 'ok', expect: { output: '5', registers: { A: 5 }, memory: { 0x9000: [5] } } }]), src)
     expect(r).toMatchObject({ ok: true, passed: true })
@@ -111,5 +133,37 @@ describe('runChallenge frames', () => {
   it('explains a program that left interrupts on', () => {
     const r = runChallenge(ch(0), 'EI\nHALT')
     expect(r.results[0].error).toMatch(/DI then HALT/)
+  })
+})
+
+describe('long memory checks', () => {
+  it('report only the first wrong byte', () => {
+    const want = Array(20).fill(1)
+    const r = runChallenge({ tests: [{ name: 't', setup: { memory: { 0x9000: [1, 1, 1] } }, expect: { memory: { 0x9000: want } } }] }, 'HALT')
+    expect(r.results[0].failures[0]).toEqual({ what: 'memory at 0x9003 (byte 4 of 20 checked from 0x9000)', expected: '1', actual: String(LEFTOVER) })
+  })
+})
+
+describe('a final RET', () => {
+  it('is judged like HALT when a test checks SP', () => {
+    const task = { tests: [{ name: 't', expect: { registers: { SP: 0xf000 } } }] }
+    expect(runChallenge(task, 'PUSH BC\nPOP BC\nHALT').passed).toBe(true)
+    expect(runChallenge(task, 'PUSH BC\nPOP BC\nRET').passed).toBe(true)
+    expect(runChallenge(task, 'PUSH BC\nHALT').passed).toBe(false)
+  })
+})
+
+describe('what a test starts with', () => {
+  const task = (expect) => ({ tests: [{ name: 't', expect }] })
+  it('does not let a program count on registers or free memory being 0', () => {
+    expect(runChallenge(task({ registers: { B: 0 } }), 'HALT').passed).toBe(false)
+    expect(runChallenge(task({ registers: { A: 0 } }), 'LD A,(0x9000)\nHALT').passed).toBe(false)
+    expect(runChallenge(task({ registers: { A: 0 } }), 'LD A,0\nADC A,0\nHALT').passed).toBe(false) // carry starts set
+  })
+  it('still loads the program and still lets it end with RET', () => {
+    expect(runChallenge(task({ registers: { A: 7 } }), 'LD A,(n)\nRET\nn: DB 7').passed).toBe(true)
+  })
+  it('leaves runs outside the tests (examples and the sandbox) starting from 0', () => {
+    expect(runProgram('HALT').machine.getRegisters()).toMatchObject({ A: 0, BC: 0, DE: 0, HL: 0 })
   })
 })

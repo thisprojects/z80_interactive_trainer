@@ -8,7 +8,7 @@ export default [
     intro: 'Combine a pointer in HL with a counter in B to visit every element.',
     content: [
       { type: 'text', text: 'Point HL at the first element, put the number of elements in B, and loop: work on `(HL)`, move on with `INC HL`, and let `DJNZ` count the elements. The array is processed one byte at a time, in order. Here each element is a single digit, so adding `\'0\'` turns it into a character that `RST 0x10` can print.' },
-      { type: 'compare', high: 'for x in list:\n    show(x)', z80: '        LD HL,list\n        LD B,3\nnext:   LD A,(HL)\n        ADD A,\'0\'\n        RST 0x10\n        INC HL\n        DJNZ next\nlist:   DB 7,8,9' },
+      { type: 'compare', high: 'for x in list:\n    show(x)', z80: '        LD HL,list\n        LD B,3\nnext:   LD A,(HL)\n        ADD A,\'0\'\n        RST 0x10\n        INC HL\n        DJNZ next\n        HALT\nlist:   DB 7,8,9' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -59,7 +59,7 @@ values: DB 3,5,7,9,11`,
     content: [
       { type: 'text', text: 'A counter in B works when you know the length in advance. If you add or remove an element you must remember to change the count too. Another way is to end the array with a 0 byte, a "terminator", so the data marks its own end. The loop reads each element and tests it. If it is 0 the array is finished; otherwise it works on the element and moves on.' },
       { type: 'text', text: '`OR A` does not change A, but it sets the Zero flag when A is 0. So `LD A,(HL)` then `OR A` then `JR Z,done` stops the loop at the terminator. The catch is that 0 can no longer be a real element, because it would end the array early.' },
-      { type: 'compare', high: 'i = 0\nwhile list[i] != 0:\n    show(list[i])\n    i += 1', z80: '        LD HL,list\nnext:   LD A,(HL)\n        OR A\n        JR Z,done\n        ADD A,\'0\'\n        RST 0x10\n        INC HL\n        JR next\ndone:\nlist:   DB 7,8,9,0' },
+      { type: 'compare', high: 'i = 0\nwhile list[i] != 0:\n    show(list[i])\n    i += 1', z80: '        LD HL,list\nnext:   LD A,(HL)\n        OR A\n        JR Z,done\n        ADD A,\'0\'\n        RST 0x10\n        INC HL\n        JR next\ndone:   HALT\nlist:   DB 7,8,9,0' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -109,10 +109,10 @@ nums:   DB 4,9,15,2,0`,
     id: 'strings',
     title: 'Strings: text in memory',
     module: 'Arrays and strings',
-    intro: 'A string is an array of characters. Ending it with a 0 byte lets a loop know where it stops.',
+    intro: 'A string is an array of characters, so the 0 terminator you have just met works for text too.',
     content: [
-      { type: 'text', text: '`DB "text"` stores the character codes of the text, one byte each. The Z80 does not know how long a string is, so the usual convention is to add a 0 byte at the end (a "terminator"). A print loop reads a character, stops if it is 0, otherwise prints it and moves on.' },
-      { type: 'compare', high: 'for ch in "Hi!":\n    show(ch)', z80: '        LD HL,msg\nnext:   LD A,(HL)\n        OR A\n        JR Z,done\n        RST 0x10\n        INC HL\n        JR next\ndone:\nmsg:    DB "Hi!",0' },
+      { type: 'text', text: '`DB "text"` stores the character codes of the text, one byte each, and you add the 0 yourself. The print loop is the one from the last lesson, with one step fewer: each byte is already a character, so there is no `\'0\'` to add.' },
+      { type: 'compare', high: 'for ch in "Hi!":\n    show(ch)', z80: '        LD HL,msg\nnext:   LD A,(HL)\n        OR A\n        JR Z,done\n        RST 0x10\n        INC HL\n        JR next\ndone:   HALT\nmsg:    DB "Hi!",0' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -129,12 +129,11 @@ done:   HALT
 msg:    DB "Hi!",0`,
         prints: 'Hi!',
       },
-      { type: 'tip', text: 'Forgetting the 0 is a classic bug: the loop runs on past the end of your text into whatever bytes follow.' },
     ],
     task: ['Create a string called msg holding Hello, Z80! and print it.', 'Then start a new line and print how many characters the string has, as a decimal number.'],
     starterCode: startWithScreen('RST 0x10 prints a character'),
     hints: hints(
-      ['Put the text in memory after HALT with DB "...",0 and give it a label.', 'Point HL at the label, then loop: LD A,(HL), stop on zero with OR A and JR Z, print, INC HL. Count the characters in a register as you go.', 'Printing a number destroys BC, so count in D (not B or C) and copy it into C at the end.'],
+      ['Put the text in memory after HALT with DB "...",0 and give it a label.', 'Point HL at the label, then loop: LD A,(HL), stop on zero with OR A and JR Z, print, INC HL. Count the characters in a register as you go.', 'Count in D, which RST 0x10 leaves alone. When the loop is over, copy D into C ready to print the number.'],
       'The print loop, plus a counter that goes up once per character.',
       `        ORG 0x8000
         LD A,2
@@ -187,8 +186,9 @@ dst:    DS 3            ; three empty bytes`,
         prints: 'H',
       },
       { type: 'tip', text: 'If the destination overlaps the source and sits above it, `LDIR` would overwrite bytes it has not copied yet. Use `LDDR` instead: it works backwards, so start HL and DE at the last byte of each block.' },
+      { type: 'tip', text: 'A count of 0 does not copy nothing. BC is reduced before it is tested, so `LDIR` with BC = 0 copies 65,536 bytes, and `LDDR` does the same. If a length can be 0, check it first.' },
     ],
-    task: ['Create a six-byte array called source holding 1, 2, 3, 4, 5 and 6, and an empty six-byte block called target.', 'Copy the whole of source into target. Leave source where it is.'],
+    task: ['Create a six-byte array called source holding 1, 2, 3, 4, 5 and 6, and an empty six-byte block called target.', 'Copy the whole of source into target. Do not change source.'],
     starterCode: startWith('define source (DB) and target (DS) after HALT'),
     hints: hints(
       ['Put both blocks after HALT: source with DB and its six values, target with DS 6.', 'Set HL to the source address, DE to the target address and BC to the number of bytes (LD HL,source and so on), then you need one block instruction.'],
@@ -204,7 +204,7 @@ target: DS 6`,
     ),
     tests: [
       { name: 'copy 1 to 6', expect: { memory: { source: [1, 2, 3, 4, 5, 6], target: [1, 2, 3, 4, 5, 6] } } },
-      { name: 'copy other values', setup: { memory: { source: [9, 8, 7, 6, 5, 4] } }, expect: { memory: { source: [9, 8, 7, 6, 5, 4], target: [9, 8, 7, 6, 5, 4] } } },
+      { name: 'copy other values', setup: { memory: { source: [9, 8, 7, 6, 5, 4], target: [0, 0, 0, 0, 0, 0, 0] } }, expect: { memory: { source: [9, 8, 7, 6, 5, 4], target: [9, 8, 7, 6, 5, 4, 0] } } },
       { name: 'zeros and 255', setup: { memory: { source: [0, 255, 0, 255, 0, 255] } }, expect: { memory: { target: [0, 255, 0, 255, 0, 255] } } },
     ],
   },
@@ -235,6 +235,7 @@ data:   DB 10,20,30,40,50`,
         prints: 'Y',
       },
       { type: 'tip', text: '`CPI` is the single-step version: it compares once, moves HL on and counts BC down. A loop of `CPI` lets you do extra work between bytes.' },
+      { type: 'tip', text: '`CPIR` with BC = 0 searches 65,536 bytes, not none. If the block can be empty, check the length before you search.' },
     ],
     task: ['Create a block of text called text holding the nine characters Hello*Z80.', 'If the byte 0x2A (the star character) appears anywhere in text, put 1 in register D. Otherwise D must be 0.'],
     starterCode: startWith('define text with DB after HALT'),

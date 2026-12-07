@@ -32,6 +32,13 @@ const UNSUPPORTED = new Set([
   'retn', 'reti', 'rld', 'rrd',
 ])
 const RESERVED_LABELS = new Set([...Object.keys(REG8), ...Object.keys(REG16), ...Object.keys(COND), 'af', 'ix', 'iy'])
+// Words pasmo will not take as a label: instructions, directives, operators and the other register names.
+const RESERVED_WORDS = `nop halt rlca rrca rla rra cpl scf ccf neg ldir lddr ret daa exx ldi ldd cpi cpd cpir cpdr di ei
+  add adc sub sbc and xor or cp rlc rrc rl rr sla sra sll srl bit res set ld inc dec jp jr djnz call push pop rst
+  out in ex im ini ind inir indr outi outd otir otdr retn reti rld rrd org equ db defb dw defw ds defs end defm
+  defl if else endif local proc endp macro endm rept irp irpc exitm include incbin public .shift .error .warning
+  high low mod not shl shr eq ne lt le gt ge nul defined i r ixh ixl iyh iyl`
+const PASMO_WORDS = new Set(RESERVED_WORDS.split(/\s+/))
 const MAX_ADDRESS = 0x10000
 const DIRECTIVES = new Set(['org', 'equ', 'db', 'defb', 'dw', 'defw', 'ds', 'defs', 'end'])
 export const MNEMONICS = new Set([
@@ -69,9 +76,9 @@ function parseNumber(s) {
   const l = s.toLowerCase()
   if (l.startsWith('0x')) return parseInt(l.slice(2), 16)
   if (l.startsWith('$')) return parseInt(l.slice(1), 16)
-  if (l.startsWith('0b')) return parseInt(l.slice(2), 2)
   if (l.startsWith('%')) return parseInt(l.slice(1), 2)
-  if (/h$/.test(l)) return parseInt(l.slice(0, -1), 16)
+  if (/h$/.test(l)) return parseInt(l.slice(0, -1), 16) // before 0b: 0BFh is hexadecimal
+  if (l.startsWith('0b')) return parseInt(l.slice(2), 2)
   return parseInt(l, 10)
 }
 
@@ -103,6 +110,7 @@ export function evaluate(text, symbols, here, line, allowUndefined = false) {
       if (tokens[i++]?.v !== ')') throw new AsmError('Missing ")"', line)
       return v
     }
+    // a sign after an operator, as in 2*-3 (one at the start of a sum is handled by add)
     if (tok.v === '-') return -primary()
     if (tok.v === '+') return primary()
     if (tok.v === '~') return ~primary()
@@ -116,18 +124,34 @@ export function evaluate(text, symbols, here, line, allowUndefined = false) {
     }
     return v
   }
+  // As in pasmo, / and >> treat their operands as unsigned 16-bit numbers.
+  const word = (v) => v & 0xffff
   const divide = (a, b) => {
-    if (b === 0) throw new AsmError('Division by zero', line)
-    return Math.trunc(a / b)
+    if (word(b) === 0) throw new AsmError('Division by zero', line)
+    return Math.floor(word(a) / word(b))
   }
   const shiftBy = (f) => (a, b) => {
     if (b < 0 || b > 31) throw new AsmError(`Shift count ${b} must be between 0 and 31`, line)
     return f(a, b)
   }
-  const mul = binary(primary, { '*': (a, b) => a * b, '/': divide })
-  const add = binary(mul, { '+': (a, b) => a + b, '-': (a, b) => a - b })
-  const shift = binary(add, { '<<': shiftBy((a, b) => a << b), '>>': shiftBy((a, b) => a >> b) })
-  const and = binary(shift, { '&': (a, b) => a & b })
+  const mul = binary(primary, {
+    '*': (a, b) => a * b, '/': divide, '<<': shiftBy((a, b) => a << b), '>>': shiftBy((a, b) => word(a) >>> b),
+  })
+  const sums = { '+': (a, b) => a + b, '-': (a, b) => a - b }
+  // pasmo applies a leading - or ~ to everything up to the end of the sum, so -1+2 is -3 there (as is +-1+2).
+  // Rather than give either answer silently, ask for brackets.
+  const add = () => {
+    if (tokens[i]?.v === '+' && ['-', '~'].includes(tokens[i + 1]?.v)) i++
+    const sign = ['-', '~'].includes(tokens[i]?.v) ? tokens[i++].v : null
+    let v = mul()
+    if (sign) {
+      if (sums[tokens[i]?.v]) throw new AsmError(`Add brackets to show what the leading "${sign}" applies to in "${text.trim()}"`, line)
+      v = sign === '-' ? -v : ~v
+    }
+    while (sums[tokens[i]?.v]) v = sums[tokens[i++].v](v, mul())
+    return v
+  }
+  const and = binary(add, { '&': (a, b) => a & b })
   const xor = binary(and, { '^': (a, b) => a ^ b })
   const or = binary(xor, { '|': (a, b) => a | b })
 
@@ -182,12 +206,13 @@ function parseLine(raw, lineNo) {
   if (text.trim() === '') return null
   let rest = text
   let label = null
+  let bare = null // a first-column word with no colon, read as a label
   const m = /^([A-Za-z_.][\w.]*)(:?)/.exec(text)
   if (m && text[0] !== ' ' && text[0] !== '\t') {
     const word = m[1].toLowerCase()
     const isOp = (MNEMONICS.has(word) || DIRECTIVES.has(word)) && !m[2]
     if (UNSUPPORTED.has(word) && !m[2]) {
-      // `ini` alone is the unsupported instruction; `ini EQU 5` or `ini DB 1` is a label that shares its name
+      // `ini` alone is the unsupported instruction; in `ini EQU 5` it is being used as a label, which is refused later
       const next = /^\s*(\S+)/.exec(text.slice(m[0].length))?.[1]?.toLowerCase()
       if (!(next && (MNEMONICS.has(next) || DIRECTIVES.has(next)))) {
         throw new AsmError(`${word.toUpperCase()} is not supported by this trainer`, lineNo)
@@ -195,6 +220,7 @@ function parseLine(raw, lineNo) {
     }
     if (!isOp) {
       label = word
+      if (!m[2]) bare = m[1]
       rest = text.slice(m[0].length)
     }
   } else if (/^\s*[A-Za-z_.][\w.]*:/.test(text)) {
@@ -209,7 +235,8 @@ function parseLine(raw, lineNo) {
   let args = sp[2]
   if (UNSUPPORTED.has(mnemonic)) throw new AsmError(`${mnemonic.toUpperCase()} is not supported by this trainer`, lineNo)
   if (!MNEMONICS.has(mnemonic) && !DIRECTIVES.has(mnemonic)) {
-    throw new AsmError(`Unknown instruction "${sp[1]}"`, lineNo)
+    const why = bare ? `. "${bare}" is in the first column, so it was read as a label: is it a mistyped instruction?` : ''
+    throw new AsmError(`Unknown instruction "${sp[1]}"${why}`, lineNo)
   }
   if (label && mnemonic === 'equ') return { label, mnemonic, operands: [args.trim()], lineNo }
   return { label, mnemonic, operands: splitOperands(args), lineNo }
@@ -274,9 +301,10 @@ function encode(ins, ctx) {
     if (d < -128 || d > 127) fail(`Jump target out of range for relative jump (${d})`)
     return d & 0xff
   }
-  // displacement of (IX+d) / (IY+d)
+  // displacement of (IX+d) / (IY+d). As in pasmo, the sign after IX belongs to the first term only,
+  // so (IX-2+1) is -1.
   const disp = (expr) => {
-    const v = val(expr)
+    const v = val(/^[+-]\s*[^\s+\-~]/.test(expr) ? `0${expr}` : expr)
     if (v === undefined) return 0
     if (v < -128 || v > 127) fail(`Index offset ${v} must be between -128 and 127`)
     return v & 0xff
@@ -403,6 +431,7 @@ function encode(ins, ctx) {
     }
     case 'rst': {
       need(1)
+      if (ops[0].kind !== 'imm' && ops[0].kind !== 'mem') bad()
       const v = val(ops[0].expr ?? '')
       if (v === undefined && !ctx.final) return [0xc7]
       if (v === undefined || v < 0 || v > 0x38 || v % 8) fail('RST target must be 0, 8, 16 ... 56')
@@ -410,6 +439,7 @@ function encode(ins, ctx) {
     }
     case 'im': {
       need(1)
+      if (ops[0].kind !== 'imm' && ops[0].kind !== 'mem') bad()
       const v = val(ops[0].expr ?? '')
       if (v === undefined && !ctx.final) return [0xed, 0x46]
       if (v === 0) return [0xed, 0x46]
@@ -512,7 +542,7 @@ export function assemble(source) {
     switch (ins.mnemonic) {
       case 'db': case 'defb': {
         let n = 0
-        for (const o of ins.operands) n += /^"/.test(o) ? stringBytes(o, ins.lineNo).length : 1
+        for (const o of ins.operands) n += isString(o) ? stringBytes(o, ins.lineNo).length : 1
         return n
       }
       case 'dw': case 'defw': return ins.operands.length * 2
@@ -542,6 +572,9 @@ export function assemble(source) {
     if (ins.label) {
       if (RESERVED_LABELS.has(ins.label)) {
         throw new AsmError(`"${ins.label.toUpperCase()}" is a register or condition name and cannot be used as a label`, lineNo)
+      }
+      if (PASMO_WORDS.has(ins.label)) {
+        throw new AsmError(`"${ins.label.toUpperCase()}" is a word the assembler keeps for itself and cannot be used as a label`, lineNo)
       }
       if (symbols.has(ins.label) || pendingEqu.some((e) => e.label === ins.label)) {
         throw new AsmError(`Label "${ins.label}" is defined twice`, lineNo)
@@ -628,7 +661,7 @@ export function assemble(source) {
     if (mn === 'db' || mn === 'defb') {
       const bytes = []
       for (const o of ins.operands) {
-        if (/^"/.test(o)) bytes.push(...stringBytes(o, lineNo))
+        if (isString(o)) bytes.push(...stringBytes(o, lineNo))
         else {
           const v = ev(o)
           if (v < -128 || v > 255) throw new AsmError(`Value ${v} does not fit in a byte`, lineNo)
@@ -661,7 +694,16 @@ export function assemble(source) {
   return { segments, entry, symbols, size }
 }
 
+// A DB operand that is text. In single quotes it takes two or more characters: one character, including
+// an escape such as '\n', is an ordinary value that can be used in a sum. So is "A" in "A"+128.
+function isString(op) {
+  const oneCharSum = /^"(?:\\.|[^"\\])"\s*[-+*/&|^<>]/.test(op)
+  return (op.startsWith('"') && !oneCharSum) || (/^'(?:[^']|'')+'$/.test(op) && !/^'(?:\\.|[^'\\])'$/.test(op))
+}
+
 function stringBytes(op, lineNo) {
+  // as in pasmo, a backslash means nothing inside single quotes, and '' is one quote
+  if (op.startsWith("'")) return Array.from(op.slice(1, -1).replaceAll("''", "'"), (c) => c.charCodeAt(0))
   if (!/^"(?:[^"\\]|\\.)*"$/.test(op)) throw new AsmError(`Bad string ${op}`, lineNo)
   const out = []
   const body = op.slice(1, -1)

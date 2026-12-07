@@ -26,20 +26,21 @@ const challenges = [
     hints: [
       { title: 'Hint 1', body: 'DJNZ decrements B and jumps if the result is not zero.' },
       { title: 'Hint 2', body: 'DJNZ ends the loop when B reaches 0, so think about how your printed value relates to B.' },
-      { title: 'Hint 3', body: 'In outline: put 10 in B. Each time round, copy B to A, print it and a newline; DJNZ then subtracts 1 and repeats until B is 0. Afterwards print the word with a loop over a 0-terminated string.' },
+      { title: 'Hint 3', body: 'In outline: put 10 in B. Each time round, PUSH BC, because printing a number destroys it. Copy B into C, set B to 0, call the two number routines, then POP BC and print a newline. DJNZ subtracts 1 and repeats until B is 0. Afterwards print the word with a loop over a 0-terminated string.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
         body: 'DJNZ counts B down from 10 to 1, so B is exactly the number to print. A second loop then prints the message.',
         code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
         LD B,10
-loop:   LD A,B
-        PUSH BC
-        LD C,A
+loop:   PUSH BC         ; printing a number destroys BC
+        LD C,B
         LD B,0
         CALL 0x2D2B
-        CALL 0x2DE3
-        POP BC     ; print the number
+        CALL 0x2DE3     ; print the number
+        POP BC
         LD A,13
         RST 0x10        ; print a newline
         DJNZ loop       ; B = B - 1, repeat while B != 0
@@ -102,13 +103,13 @@ loop:   ADD A,B         ; add the current B
     uses: ['djnz', 'accumulate', 'guard-loops'],
     hints: [
       { title: 'Hint 1', body: 'Multiplication is repeated addition: start a running total at zero and add C to it, B times.' },
-      { title: 'Hint 2', body: 'DJNZ decrements before it tests, so a counter of 0 would loop 256 times.' },
+      { title: 'Hint 2', body: 'DJNZ decrements before it tests, so a counter of 0 makes the loop run 256 times.' },
       { title: 'Hint 3', body: 'INC B followed by DEC B leaves B unchanged but updates the Z flag.' },
-      { title: 'Hint 4', body: 'In outline: clear A, then add C to it B times with a DJNZ loop. If B is 0 you must skip the loop altogether, so test B before the loop starts.' },
+      { title: 'Hint 4', body: 'In outline: clear A, then add C to it B times with a DJNZ loop. If B is 0, test for it first and skip the loop. Adding C 256 times happens to wrap round to the right answer, 0, but it is wasted work, and in a 16-bit total it would be wrong.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
-        body: 'The INC B / DEC B pair sets Z when B is 0 without changing B, which lets the program skip the loop for a multiplier of zero.',
+        body: 'The INC B / DEC B pair sets Z when B is 0 without changing B, which lets the program skip 256 pointless additions when the multiplier is zero.',
         code: `        ORG 0x8000
         XOR A           ; A = 0, the running total
         INC B
@@ -201,13 +202,13 @@ done:   HALT
     title: 'Stay Positive',
     difficulty: 'beginner',
     category: 'conditionals',
-    description: 'Register A holds a signed 8-bit number in two\'s complement form (so 251 means -5).',
+    description: 'Register A holds a signed 8-bit number (so 251 means -5).',
     task: ['Replace A with its absolute value.', 'Positive numbers and zero must not change.'],
-    explanation: 'Negative numbers are stored in two\'s complement, so the same byte can mean different values depending on how you read it.',
+    explanation: 'The same byte can mean different values depending on how you read it.',
     starterCode: '        ORG 0x8000\n\n        ; A is a signed number\n\n        HALT\n',
     uses: ['testing-bits', 'wraparound'],
     hints: [
-      { title: 'Hint 1', body: 'First work out whether the number is negative. In two\'s complement the top bit (bit 7) is 1 for negative values.' },
+      { title: 'Hint 1', body: 'First work out whether the number is negative. In a signed number the top bit (bit 7) is 1 for negative values.' },
       { title: 'Hint 2', body: 'NEG turns A into 0 - A.' },
       { title: 'Hint 3', body: 'In outline: test bit 7 of A. If it is clear the number is already positive and you are done; otherwise negate it.' },
       {
@@ -234,7 +235,7 @@ done:   HALT
     title: 'FizzBuzz',
     difficulty: 'advanced',
     category: 'loops',
-    description: 'The classic interview question. Register H holds the number N to count up to.',
+    description: 'The classic interview question. Register B holds the number N to count up to.',
     task: [
       'For every number from 1 to N (inclusive), print one line.',
       'If the number is divisible by 3, print Fizz.',
@@ -243,21 +244,23 @@ done:   HALT
       'Otherwise print the number itself.',
     ],
     explanation: 'FizzBuzz combines loops, conditionals and output. The Z80 has no divide instruction, which makes spotting multiples an interesting puzzle.',
-    starterCode: '        ORG 0x8000\n        LD A,2\n        CALL 0x1601     ; open the main screen channel\n\n        ; H = N\n        ; RST 0x10 prints the character in A (13 = newline)\n        ; number: LD BC,n / CALL 0x2D2B / CALL 0x2DE3\n\n        HALT\n',
+    starterCode: '        ORG 0x8000\n        LD A,2\n        CALL 0x1601     ; open the main screen channel\n\n        ; B = N\n        ; RST 0x10 prints the character in A (13 = newline)\n        ; number: LD BC,n / CALL 0x2D2B / CALL 0x2DE3\n\n        HALT\n',
     uses: ['djnz', 'if-equal', 'subroutine', 'strings', 'newlines', 'preserving'],
     hints: [
       { title: 'Hint 1', body: 'You do not need to divide. A counter that counts down from 3 and resets can tell you when a multiple of 3 has arrived.' },
       { title: 'Hint 2', body: 'Use a second counter for 5.' },
       { title: 'Hint 3', body: 'Printing a word is a loop of its own. Put it in a subroutine with CALL and RET.' },
       { title: 'Hint 4', body: 'Remember whether either word was printed so you know whether to print the number.' },
-      { title: 'Hint 5', body: 'In outline: keep the number in B, a countdown from 3 in C and a countdown from 5 in D, and a flag in E recording whether a word was printed. For each number: decrement C and D; when one reaches 0, reload it, print its word and set a bit in E. If E is still 0, print the number. Then a newline, and stop after the limit.' },
+      { title: 'Hint 5', body: 'In outline: N arrives in B, so first store it in a byte of memory. Then keep the current number in B, a countdown from 3 in C and a countdown from 5 in D, and a flag in E recording whether a word was printed. For each number: decrement C and D; when one reaches 0, reload it, print its word and set a bit in E. If E is still 0, print the number, saving BC and DE around the ROM routines because they destroy both. Then a newline, and stop after the limit.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
-        body: 'The limit arrives in H, but HL is needed for the strings, so it is saved to memory first. Counters replace division, and a shared PUTS routine prints each word.',
+        body: 'The limit arrives in B, which the program wants for the current number, so it is saved to memory first. Counters replace division, and a shared PUTS routine prints each word.',
         code: `        ORG 0x8000
-        LD A,H
-        LD (limit),A    ; save the limit: HL is needed below
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,B
+        LD (limit),A    ; save the limit: B is needed below
         LD B,1          ; current number
         LD C,3          ; counts down to the next multiple of 3
         LD D,5          ; counts down to the next multiple of 5
@@ -277,13 +280,14 @@ not3:   DEC D
 not5:   LD A,E
         OR A            ; was a word printed?
         JR NZ,eol
-        LD A,B
         PUSH BC
-        LD C,A
+        PUSH DE         ; printing a number destroys DE too
+        LD C,B
         LD B,0
         CALL 0x2D2B
-        CALL 0x2DE3
-        POP BC     ; no: print the number
+        CALL 0x2DE3     ; no word: print the number
+        POP DE
+        POP BC
 eol:    LD A,13
         RST 0x10        ; newline
         LD A,(limit)
@@ -306,12 +310,12 @@ limit:  DB 0
       },
     ],
     tests: [
-      { name: 'N = 15', setup: { registers: { H: 15 } }, expect: { output: fizzbuzz(15) } },
-      { name: 'N = 5', setup: { registers: { H: 5 } }, expect: { output: fizzbuzz(5) } },
-      { name: 'N = 30', setup: { registers: { H: 30 } }, expect: { output: fizzbuzz(30) } },
-      { name: 'N = 1', setup: { registers: { H: 1 } }, expect: { output: fizzbuzz(1) } },
-      { name: 'N = 3', setup: { registers: { H: 3 } }, expect: { output: fizzbuzz(3) } },
-      { name: 'N = 100', setup: { registers: { H: 100 } }, expect: { output: fizzbuzz(100) } },
+      { name: 'N = 15', setup: { registers: { B: 15 } }, expect: { output: fizzbuzz(15) } },
+      { name: 'N = 5', setup: { registers: { B: 5 } }, expect: { output: fizzbuzz(5) } },
+      { name: 'N = 30', setup: { registers: { B: 30 } }, expect: { output: fizzbuzz(30) } },
+      { name: 'N = 1', setup: { registers: { B: 1 } }, expect: { output: fizzbuzz(1) } },
+      { name: 'N = 3', setup: { registers: { B: 3 } }, expect: { output: fizzbuzz(3) } },
+      { name: 'N = 100', setup: { registers: { B: 100 } }, expect: { output: fizzbuzz(100) } },
     ],
   },
   {
@@ -348,12 +352,12 @@ loop:   LD (HL),A       ; store A at the address in HL
     tests: [
       {
         name: 'fill 5 bytes',
-        setup: { registers: { HL: 0x9000, B: 5, A: 0xaa } },
+        setup: { registers: { HL: 0x9000, B: 5, A: 0xaa }, memory: { 0x9005: [0] } },
         expect: { memory: { 0x9000: [0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0x00] } },
       },
       {
         name: 'fill 1 byte',
-        setup: { registers: { HL: 0x9100, B: 1, A: 7 } },
+        setup: { registers: { HL: 0x9100, B: 1, A: 7 }, memory: { 0x9101: [0] } },
         expect: { memory: { 0x9100: [7, 0] } },
       },
     ],
@@ -555,10 +559,10 @@ done:   HALT
       {
         title: 'Spoiler: full solution',
         spoiler: true,
-        body: 'DE and HL are the two ends. The loop stops when HL meets or passes DE, so the middle byte of an odd-length string stays put.',
+        body: 'DE and HL are the two ends. The loop stops when HL meets or passes DE, so the middle byte of an odd-length row stays put.',
         code: `        ORG 0x8000
         LD D,H
-        LD E,L          ; DE = start of the string
+        LD E,L          ; DE = the first byte
         LD C,B
         LD B,0          ; BC = length
         ADD HL,BC
@@ -662,7 +666,7 @@ done:   HALT
     hints: [
       { title: 'Hint 1', body: 'Multiplication is repeated addition. Add C to a running 16-bit total, B times.' },
       { title: 'Hint 2', body: 'The running total must be 16 bits, so it lives in HL and C has to be widened into DE (with D = 0).' },
-      { title: 'Hint 3', body: 'DJNZ with B = 0 would run 256 times. Check for zero before the loop. (A faster way adds shifted copies, but plain repetition passes the tests.)' },
+      { title: 'Hint 3', body: 'DJNZ with B = 0 would run 256 times. Check for zero before the loop. (The shift-and-add method from the multiplying lesson is far faster, but plain repetition passes the tests.)' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
@@ -733,9 +737,9 @@ skip:   DEC C
     title: 'Same Text?',
     difficulty: 'intermediate',
     category: 'memory',
-    description: 'Two pieces of text are the same only if every character matches and they end together.',
+    description: 'Is one piece of text the same as another?',
     task: ['Create two zero-terminated strings called first and second, each holding the text stone.', 'Put 1 in register B if the two strings are identical, otherwise 0.'],
-    explanation: 'Strings in memory end with a zero byte. Equal strings have the same characters and the same length.',
+    explanation: 'Equal strings have the same characters and end in the same place.',
     starterCode: '        ORG 0x8000\n\n        ; define first and second (each ends with 0) after HALT\n\n        HALT\n',
     uses: ['strings', 'pointers', 'if-equal'],
     hints: [
@@ -819,6 +823,7 @@ ok:     DJNZ inner
       { name: 'already sorted', setup: { registers: { HL: 37120, B: 3 }, memory: { '37120': [1, 2, 3] } }, expect: { memory: { '37120': [1, 2, 3] } } },
       { name: 'reversed', setup: { registers: { HL: 37376, B: 4 }, memory: { '37376': [9, 7, 4, 1] } }, expect: { memory: { '37376': [1, 4, 7, 9] } } },
       { name: 'duplicates and a neighbour', setup: { registers: { HL: 37632, B: 4 }, memory: { '37632': [7, 7, 0, 7, 55] } }, expect: { memory: { '37632': [0, 7, 7, 7, 55] } } },
+      { name: 'a smaller byte just past the array', setup: { registers: { HL: 0x9500, B: 3 }, memory: { 0x9500: [9, 5, 7, 0] } }, expect: { memory: { 0x9500: [5, 7, 9, 0] } } },
       { name: 'two items', setup: { registers: { HL: 37888, B: 2 }, memory: { '37888': [2, 1] } }, expect: { memory: { '37888': [1, 2] } } },
     ],
   },
@@ -835,22 +840,25 @@ ok:     DJNZ inner
     hints: [
       { title: 'Hint 1', body: 'Keep the previous number in one register and the current one in another.' },
       { title: 'Hint 2', body: 'To step along: the new number is current + previous, the new previous is the old current.' },
-      { title: 'Hint 3', body: 'Print the current number and a space on each pass of a ten-times loop. A trailing space is ignored.' },
+      { title: 'Hint 3', body: 'Print the current number and a space on each pass of a ten-times loop. Save BC and DE around the number routines, which destroy both. A trailing space is ignored.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
         body: 'Two registers hold the last two values.',
         code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
         LD B,10         ; ten numbers
         LD D,0          ; previous
         LD E,1          ; current
-loop:   LD A,E
-        PUSH BC
-        LD C,A
+loop:   PUSH BC
+        PUSH DE         ; printing a number destroys DE too
+        LD C,E
         LD B,0
         CALL 0x2D2B
-        CALL 0x2DE3
-        POP BC     ; print the current number
+        CALL 0x2DE3     ; print the current number
+        POP DE
+        POP BC
         LD A,' '
         RST 0x10
         LD A,E
@@ -956,9 +964,9 @@ loop:   ADD A,(HL)      ; add the next number
     title: 'Stock Take',
     difficulty: 'intermediate',
     category: 'memory',
-    description: 'A shop stores each item as three bytes: an id, a quantity and a price.',
-    task: ['A shop has three stock records, each three bytes: an id, a quantity and a price. Create them in a block called stock: (1, 5, 100), (2, 7, 50) and (3, 0, 10).', 'Put the sum of all the quantities (the second byte of each record) into register A. The total fits in a byte.'],
-    explanation: 'Records follow each other in memory, one after another.',
+    description: 'How many items are on the shelves altogether?',
+    task: ['Create a block called stock holding three records, each three bytes: an id, a quantity and a price. The records are (1, 5, 100), (2, 7, 50) and (3, 0, 10).', 'Put the sum of all the quantities (the second byte of each record) into register A. The total fits in a byte.'],
+    explanation: 'Records follow one another in memory with no gaps between them.',
     starterCode: '        ORG 0x8000\n\n        ; define the block stock (id, quantity, price) after HALT\n\n        HALT\n',
     uses: ['index-registers', 'ix-stepping', 'array-loop', 'records'],
     hints: [
@@ -1034,7 +1042,7 @@ stock:  DB 1,5,100
     difficulty: 'intermediate',
     category: 'arithmetic',
     description: 'Flip a byte end to end, so that its lowest bit becomes its highest.',
-    task: ['Register A holds a byte.', 'Reverse the order of its bits, so 0b00000001 becomes 0b10000000 and 0b00010010 becomes 0b01001000.', 'Leave the result in A.'],
+    task: ['Register A holds a byte.', 'Reverse the order of its bits, so in binary 00000001 becomes 10000000 and 00010010 becomes 01001000.', 'Leave the result in A.'],
     explanation: 'Reversing bits is used in graphics (mirroring a sprite) and in signal processing.',
     starterCode: '        ORG 0x8000\n\n        ; A contains a byte\n\n        HALT\n',
     uses: ['rotate-bits', 'rotate-carry', 'djnz'],
@@ -1069,7 +1077,7 @@ loop:   RRA             ; bit 0 of A goes into carry
     id: 'direction-table',
     title: 'Steer with a Table',
     difficulty: 'intermediate',
-    category: 'subroutines',
+    category: 'conditionals',
     description: 'Turn a direction number into a move on a grid.',
     task: ['A holds a direction: 0 is up, 1 is down, 2 is left and 3 is right.', 'B holds an x position and C holds a y position.', 'Move one step: up subtracts 1 from C, down adds 1 to C, left subtracts 1 from B and right adds 1 to B.'],
     explanation: 'Games and menus use a table of routines to turn a small number (a key, a command) into an action.',
@@ -1153,6 +1161,284 @@ loop:   LD A,B
       },
     ],
     tests: [{ name: 'three numbers, three frames', expect: { output: lines(['3', '2', '1', 'Go!']), frames: 3 } }],
+  },
+  {
+    id: 'xor-checksum',
+    title: 'Has It Changed?',
+    difficulty: 'intermediate',
+    category: 'memory',
+    description: 'A checksum boils a block of bytes down to a single byte, so a program can tell later whether the block has changed.',
+    task: ['HL holds the address of a block and B its length, from 1 to 255.', 'Leave in A the exclusive OR of all the bytes in the block.'],
+    explanation: 'If any one byte of the block changes, the result changes too.',
+    starterCode: '        ORG 0x8000\n\n        ; HL = block, B = length\n\n        HALT\n',
+    uses: ['masks', 'array-loop', 'djnz'],
+    hints: [
+      { title: 'Hint 1', body: 'Keep a running value in A, starting at 0.' },
+      { title: 'Hint 2', body: 'XOR works on a byte in memory too: XOR (HL).' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'XOR each byte into A.',
+        code: `        ORG 0x8000
+        XOR A           ; start from 0
+next:   XOR (HL)
+        INC HL
+        DJNZ next
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: 'five bytes', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [23, 4, 91, 17, 60] } }, expect: { registers: { A: 23 ^ 4 ^ 91 ^ 17 ^ 60 } } },
+      { name: 'one byte', setup: { registers: { HL: 0x9000, B: 1 }, memory: { 0x9000: [200, 99] } }, expect: { registers: { A: 200 } } },
+      { name: 'pairs cancel', setup: { registers: { HL: 0x9100, B: 4 }, memory: { 0x9100: [7, 7, 255, 255, 3] } }, expect: { registers: { A: 0 } } },
+    ],
+  },
+  {
+    id: 'digit-value',
+    title: 'Is That a Digit?',
+    difficulty: 'intermediate',
+    category: 'subroutines',
+    description: 'Typed text arrives as characters. Before doing sums with it, a program must turn digit characters into numbers and reject everything else.',
+    task: ['Complete the subroutine to_digit. It is given a character in A.', 'For a digit, 0 to 9, return its value in A with the Carry flag clear.', 'For anything else, return with the Carry flag set. A may then hold anything.', 'Leave the main program as it is: it puts 1 in B when Carry is set.'],
+    explanation: 'The character for a digit is not the number it stands for. A flag is a convenient way for a subroutine to say that its input was no good.',
+    starterCode: '        ORG 0x8000\n        CALL to_digit\n        LD B,0          ; LD leaves the flags alone\n        JR NC,done\n        LD B,1          ; carry was set: not a digit\ndone:   HALT\n\nto_digit:\n        ; your code here\n        RET\n',
+    uses: ['carry-errors', 'ranges', 'subroutine'],
+    requires: { call: { label: 'to_digit', min: 1 } },
+    hints: [
+      { title: 'Hint 1', body: 'The digit characters are in a row, starting at \'0\'. Subtracting \'0\' turns them into 0 to 9.' },
+      { title: 'Hint 2', body: 'The subtraction sets Carry by itself for characters below the digits.' },
+      { title: 'Hint 3', body: 'CP 10 sets Carry for a good value, which is the wrong way round. CCF flips it.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Subtract \'0\', reject what went below zero, then reject 10 and above.',
+        code: `        ORG 0x8000
+        CALL to_digit
+        LD B,0
+        JR NC,done
+        LD B,1
+done:   HALT
+
+to_digit:
+        SUB '0'         ; '0' to '9' become 0 to 9
+        RET C           ; below '0': carry is already set
+        CP 10           ; carry set for 0 to 9...
+        CCF             ; ...so flip it
+        RET
+`,
+      },
+    ],
+    tests: [
+      { name: "'7'", setup: { registers: { A: 55 } }, expect: { registers: { A: 7, B: 0 } } },
+      { name: "'0'", setup: { registers: { A: 48 } }, expect: { registers: { A: 0, B: 0 } } },
+      { name: "'9'", setup: { registers: { A: 57 } }, expect: { registers: { A: 9, B: 0 } } },
+      { name: "'/' is just below", setup: { registers: { A: 47 } }, expect: { registers: { B: 1 } } },
+      { name: "':' is just above", setup: { registers: { A: 58 } }, expect: { registers: { B: 1 } } },
+      { name: "'x'", setup: { registers: { A: 120 } }, expect: { registers: { B: 1 } } },
+    ],
+  },
+  {
+    id: 'even-parity',
+    title: 'Even Parity',
+    difficulty: 'intermediate',
+    category: 'conditionals',
+    description: 'Text sent down a noisy line often uses seven bits for the character and the eighth as a check, chosen so that the number of 1 bits is even.',
+    task: ['A holds a seven-bit character, 0 to 127.', 'Set bit 7 if that is needed to make the number of 1 bits in A even. Otherwise leave A alone.'],
+    explanation: 'The receiver counts the 1 bits. An odd count means a bit was damaged on the way.',
+    starterCode: '        ORG 0x8000\n\n        ; A = character\n\n        HALT\n',
+    uses: ['signed-overflow', 'bit-twiddle'],
+    hints: [
+      { title: 'Hint 1', body: 'You do not have to count the bits: a flag already knows whether the count is even.' },
+      { title: 'Hint 2', body: 'After OR A, JP PE jumps when A has an even number of 1 bits.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'OR A reads the parity; set bit 7 only when it is odd.',
+        code: `        ORG 0x8000
+        OR A            ; flags from A: P/V is the parity
+        JP PE,done      ; already even
+        SET 7,A
+done:   HALT
+`,
+      },
+    ],
+    tests: [
+      { name: 'no 1 bits', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
+      { name: 'one 1 bit', setup: { registers: { A: 1 } }, expect: { registers: { A: 129 } } },
+      { name: "'A' has two", setup: { registers: { A: 65 } }, expect: { registers: { A: 65 } } },
+      { name: "'C' has three", setup: { registers: { A: 67 } }, expect: { registers: { A: 195 } } },
+      { name: 'seven 1 bits', setup: { registers: { A: 127 } }, expect: { registers: { A: 255 } } },
+    ],
+  },
+  {
+    id: 'divide-16',
+    title: 'Long Division',
+    difficulty: 'advanced',
+    category: 'arithmetic',
+    description: 'Divide a 16-bit number by an 8-bit one.',
+    task: ['HL holds a number and C a divisor from 1 to 255.', 'Leave the whole-number answer in HL and the remainder in A.'],
+    explanation: 'The Z80 has no divide instruction. The answer can need all sixteen bits.',
+    starterCode: '        ORG 0x8000\n\n        ; HL = number, C = divisor\n\n        HALT\n',
+    uses: ['shift-multiply', 'while-loops'],
+    hints: [
+      { title: 'Hint 1', body: 'Subtracting the divisor over and over and counting works. A much faster way is long division in binary, one bit at a time, sixteen times.' },
+      { title: 'Hint 2', body: 'ADD HL,HL pushes the top bit of HL into Carry, and RLA takes it into the remainder in A. The empty bottom bit of HL is where the next bit of the answer goes.' },
+      { title: 'Hint 3', body: 'If the remainder passed 255 (Carry set after RLA) or is at least C, take C away and set the bottom bit with INC L.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Sixteen steps of binary long division. The answer builds up in HL as the number is shifted out of it.',
+        code: `        ORG 0x8000
+        XOR A           ; the remainder
+        LD B,16         ; one step for each bit
+step:   ADD HL,HL       ; top bit of the number into carry...
+        RLA             ; ...and into the remainder
+        JR C,take       ; past 255: the divisor fits
+        CP C
+        JR C,next       ; too small: this answer bit is 0
+take:   SUB C
+        INC L           ; this answer bit is 1
+next:   DJNZ step
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: '1000 / 7', setup: { registers: { HL: 1000, C: 7 } }, expect: { registers: { HL: 142, A: 6 } } },
+      { name: '65535 / 255', setup: { registers: { HL: 65535, C: 255 } }, expect: { registers: { HL: 257, A: 0 } } },
+      { name: 'smaller than the divisor', setup: { registers: { HL: 5, C: 9 } }, expect: { registers: { HL: 0, A: 5 } } },
+      { name: '65000 / 254', setup: { registers: { HL: 65000, C: 254 } }, expect: { registers: { HL: 255, A: 230 } } },
+      { name: '999 / 200', setup: { registers: { HL: 999, C: 200 } }, expect: { registers: { HL: 4, A: 199 } } },
+      { name: '40000 / 4', setup: { registers: { HL: 40000, C: 4 } }, expect: { registers: { HL: 10000, A: 0 } } },
+    ],
+  },
+  {
+    id: 'add-unique',
+    title: 'No Duplicates',
+    difficulty: 'advanced',
+    category: 'memory',
+    description: 'Keep a list in which every value appears only once.',
+    task: ['The byte at 0x9000 is the length of a list, and the entries start at 0x9001. The list holds at most 8.', 'If the value in A is not in the list, add it to the end and update the length.', 'Put 1 in B if the value is new but the list is full. Otherwise put 0 in B.'],
+    explanation: 'A list that grows needs both a length and a limit, and an empty list is worth thinking about on its own.',
+    starterCode: '        ORG 0x8000\n\n        ; A = value, length at 0x9000, entries from 0x9001\n\n        HALT\n',
+    uses: ['search', 'guard-loops'],
+    hints: [
+      { title: 'Hint 1', body: 'Search the list first, and only add if the value is missing.' },
+      { title: 'Hint 2', body: 'CPIR with BC = 0 searches 65,536 bytes, so skip the search when the list is empty.' },
+      { title: 'Hint 3', body: 'The first free slot is at 0x9001 + length. Check the length against 8 before you write there.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Search unless empty, then check for room and append.',
+        code: `        ORG 0x8000
+        LD E,A          ; keep the value
+        LD A,(0x9000)
+        OR A
+        JR Z,append     ; empty: nothing to search
+        LD C,A
+        LD B,0
+        LD HL,0x9001
+        LD A,E
+        CPIR
+        JR Z,ok         ; already there
+append: LD A,(0x9000)
+        CP 8
+        JR NC,full
+        LD C,A
+        LD B,0
+        LD HL,0x9001
+        ADD HL,BC       ; the first free slot
+        LD (HL),E
+        LD HL,0x9000
+        INC (HL)        ; one more entry
+ok:     LD B,0
+        HALT
+full:   LD B,1
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: 'new value, with the same byte left just past the list', setup: { registers: { A: 7 }, memory: { 0x9000: [2, 4, 9, 7, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [3, 4, 9, 7, 0] } } },
+      { name: 'first entry', setup: { registers: { A: 5 }, memory: { 0x9000: [0, 0, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [1, 5, 0] } } },
+      { name: 'empty list with an old value left behind', setup: { registers: { A: 5 }, memory: { 0x9000: [0, 5, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [1, 5, 0] } } },
+      { name: 'new value', setup: { registers: { A: 7 }, memory: { 0x9000: [2, 4, 9, 0, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [3, 4, 9, 7, 0] } } },
+      { name: 'already there', setup: { registers: { A: 9 }, memory: { 0x9000: [2, 4, 9, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [2, 4, 9, 0] } } },
+      { name: 'full', setup: { registers: { A: 20 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { B: 1 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } } },
+      { name: 'full, but already there', setup: { registers: { A: 8 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } } },
+    ],
+  },
+  {
+    id: 'bcd-add',
+    title: 'The High Score',
+    difficulty: 'advanced',
+    category: 'arithmetic',
+    description: 'Game scores are often kept as decimal digits, two to a byte, so they can be shown without any division.',
+    task: ['HL and DE each hold the address of a decimal number stored two digits per byte, lowest byte first. B holds the number of bytes.', 'Add the number at DE to the number at HL, leaving the result at HL. Do not change the number at DE.'],
+    explanation: '1234 is stored as the bytes 0x34 and 0x12. A carry out of the last byte is thrown away.',
+    starterCode: '        ORG 0x8000\n\n        ; HL = total, DE = amount to add, B = bytes\n\n        HALT\n',
+    uses: ['bcd', 'carry', 'array-loop', 'djnz'],
+    hints: [
+      { title: 'Hint 1', body: 'Add one byte at a time, lowest first, taking the carry with you.' },
+      { title: 'Hint 2', body: 'ADC A,(HL) adds the carry too, and DAA turns the result back into two decimal digits.' },
+      { title: 'Hint 3', body: 'Clear the carry once, before the loop. INC of a pair and DJNZ leave it alone.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'ADC then DAA for each byte, with the carry passed along.',
+        code: `        ORG 0x8000
+        OR A            ; clear carry before the first byte
+next:   LD A,(DE)
+        ADC A,(HL)
+        DAA
+        LD (HL),A
+        INC DE          ; neither INC touches the carry
+        INC HL
+        DJNZ next
+        HALT
+`,
+      },
+    ],
+    tests: [
+      { name: '089995 + 001238', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 3 }, memory: { 0x9000: [0x95, 0x99, 0x08, 0], 0x9100: [0x38, 0x12, 0x00] } }, expect: { memory: { 0x9000: [0x33, 0x12, 0x09, 0], 0x9100: [0x38, 0x12, 0x00] } } },
+      { name: 'one byte', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 1 }, memory: { 0x9000: [0x15, 0x77], 0x9100: [0x27] } }, expect: { memory: { 0x9000: [0x42, 0x77] } } },
+      { name: 'carry all the way up', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 3 }, memory: { 0x9000: [0x99, 0x99, 0x00], 0x9100: [0x01, 0x00, 0x00] } }, expect: { memory: { 0x9000: [0x00, 0x00, 0x01] } } },
+    ],
+  },
+  {
+    id: 'bug-days',
+    title: 'Bug Hunt: Days in the Month',
+    difficulty: 'intermediate',
+    category: 'memory',
+    description: 'This program should look up the number of days in a month, in a year that is not a leap year. It gives wrong answers.',
+    task: ['A holds a month number from 1 (January) to 12 (December).', 'Fix the program so that A ends up holding the number of days in that month.'],
+    explanation: 'A wrong answer from a table can come from the code that reads it or from the table itself. Try every month before you believe a fix.',
+    starterCode: '        ORG 0x8000\n        ; A = month number, 1 to 12\n        LD HL,days\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        LD A,(HL)       ; A = days in that month\n        HALT\ndays:   DB 31,28,31,30,31,30    ; January to June\n        DB 31,31,31,31,30,31    ; July to December\n        DB 0\n',
+    uses: ['lookup-tables', 'debugging'],
+    hints: [
+      { title: 'Hint 1', body: 'Work out by hand which byte is read when A is 1.' },
+      { title: 'Hint 2', body: 'Fixing the code may not be enough. Compare each entry in the table with a calendar.' },
+      {
+        title: 'Spoiler: full solution',
+        spoiler: true,
+        body: 'Month 1 is at offset 0, so subtract 1. September also needs to be 30.',
+        code: `        ORG 0x8000
+        DEC A           ; month 1 is the first entry, at offset 0
+        LD HL,days
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        LD A,(HL)
+        HALT
+days:   DB 31,28,31,30,31,30
+        DB 31,31,30,31,30,31    ; September has 30
+`,
+      },
+    ],
+    tests: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].map((days, i) => (
+      { name: `month ${i + 1}`, setup: { registers: { A: i + 1 } }, expect: { registers: { A: days } } }
+    )),
   },
 ]
 

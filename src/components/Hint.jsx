@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CodeBlock from './CodeBlock.jsx'
 
 // One accordion item. The hint text is not rendered until the user opens it.
 export function Hint({ title, body, spoiler = false, code }) {
@@ -17,9 +18,7 @@ export function Hint({ title, body, spoiler = false, code }) {
       {open && (
         <div className="space-y-2 border-t border-slate-700 px-3 py-2 text-sm text-slate-300">
           <p>{body}</p>
-          {spoiler && code && (
-            <pre className="overflow-x-auto rounded bg-slate-950 p-2 font-mono text-xs leading-relaxed text-slate-200">{code}</pre>
-          )}
+          {spoiler && code && <CodeBlock code={code} />}
         </div>
       )}
     </div>

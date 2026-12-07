@@ -18,4 +18,11 @@ describe('Screen', () => {
     expect(lines).toHaveLength(ROWS)
     expect(lines.at(-1)).toBe(`l${ROWS + 2}`)
   })
+  it('is the size of the Spectrum screen and says when lines have gone', () => {
+    expect([COLS, ROWS]).toEqual([32, 22])
+    const { rerender } = render(<Screen output={'x\n'.repeat(ROWS) + 'y'} />)
+    expect(screen.getByText(/1 earlier line has scrolled off/)).toBeInTheDocument()
+    rerender(<Screen output="x" />)
+    expect(screen.queryByText(/scrolled off/)).not.toBeInTheDocument()
+  })
 })

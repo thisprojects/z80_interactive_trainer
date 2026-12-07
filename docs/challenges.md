@@ -35,4 +35,6 @@ The title must say "Spoiler" so learners know before opening it, and it must be 
 
 ## Checking your tests are strong
 
+Registers and free memory from 0x8000 start with junk, not 0, so a program that forgets to set a starting value fails. Set up in `setup` every byte or register a test expects to be left alone.
+
 Try a few plausible wrong programs (a no-op, a hard-coded answer, an off-by-one loop) with `runChallenge` and confirm each fails. If one passes, add a test case that catches it.

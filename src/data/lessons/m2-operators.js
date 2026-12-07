@@ -74,7 +74,7 @@ export default [
     id: 'wraparound',
     title: 'Bytes, wraparound and negative numbers',
     module: 'Arithmetic and bits',
-    intro: 'A byte has 256 possible values. The processor treats exactly half of them as non-negative numbers (0 to 127) and the other half as negative numbers (-128 to -1).',
+    intro: 'A byte can also stand for a negative number, and counting past either end of its range wraps round.',
     content: [
       { type: 'text', text: 'The processor can read a byte in two ways. As unsigned numbers they mean 0 to 255. As signed numbers they are divided exactly in half: 128 values for zero and the positive numbers (0 to 127), and 128 values for the negative numbers (-128 to -1).' },
       { type: 'text', text: 'Think of the 256 values as a circle, like a clock face. Start at 0 and count up to 127: those are the positive numbers. One more step and you land on 128, which signed arithmetic reads as -128, the most negative number. Keep counting up through 129, 130 ... 254, 255 and the signed meaning climbs from -127 back towards -1. One more step after 255 and you are back at 0.' },
@@ -162,7 +162,7 @@ export default [
         SRL A           ; 10
         HALT`,
       },
-      { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Any other multiply needs a loop, which you will meet later.' },
+      { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Other multipliers can be built from shifts and additions (times 10 is times 8 plus times 2), and a loop handles any number. You will meet both later.' },
       { type: 'tip', text: 'A shift that pushes a 1 out of the top (or bottom) leaves it in the Carry flag. You will use that in the next lessons.' },
     ],
     task: ['Register A holds a number from 0 to 31.', 'Put A divided by 4 (rounded down) into register B.', 'Then multiply A by 8, leaving the answer in A.'],
@@ -362,7 +362,6 @@ export default [
         HALT`,
       },
       { type: 'text', text: '`RLCA` and `RRCA` work only on A. For any other register use `RLC r` and `RRC r`, for example `RLC B`. Rotating eight times brings a byte back to where it started.' },
-      { type: 'tip', text: 'Rotating a byte by 4 places swaps its two halves (nibbles): 60 (`0011 1100`) becomes 195 (`1100 0011`). Rotating left or right by 4 gives the same answer, because 4 + 4 = 8.' },
     ],
     task: ['A holds a byte, such as 60 (0011 1100 in binary).', 'Swap its left four bits with its right four bits, so 60 becomes 195 (1100 0011) and 18 (0001 0010) becomes 33 (0010 0001).', 'Use rotates only.'],
     starterCode: startWith('A contains a byte', 'swap its high and low 4 bits'),
@@ -373,7 +372,7 @@ export default [
         RRCA            ; 1
         RRCA            ; 2
         RRCA            ; 3
-        RRCA            ; 4: the nibbles have swapped
+        RRCA            ; 4: the two halves have swapped
         HALT`,
     ),
     tests: [
@@ -389,8 +388,7 @@ export default [
     module: 'Arithmetic and bits',
     intro: '`RL` and `RR` rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
     content: [
-      { type: 'text', text: 'The names are short for what each instruction does. `RL` is "rotate left" and `RR` is "rotate right". `RLA` and `RRA` are "rotate left accumulator" and "rotate right accumulator" (the accumulator is A). `SLA` is "shift left arithmetic", `SRA` is "shift right arithmetic" and `SRL` is "shift right logical". An arithmetic right shift keeps the top bit, which holds the sign of a signed number; a logical right shift fills it with 0.' },
-      { type: 'text', text: '`RL r` rotates a register left but, instead of wrapping the top bit round, it puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` does the same to the right. `RLA` and `RRA` are the one-byte versions for A. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
+      { type: 'text', text: '`RL r` ("rotate left") rotates a register left but, instead of wrapping the top bit round, it puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right") does the same to the right. `RLA` and `RRA` are the one-byte versions for A, the accumulator. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
       { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
       {
         type: 'code',
@@ -401,7 +399,7 @@ export default [
         HALT            ; HL = 3 * 256 + 128 = 896`,
       },
       { type: 'text', text: 'Halving goes the other way, from the high byte to the low byte: `SRL H` first, so its bottom bit drops into Carry, then `RR L` to bring that bit in at the top of the low byte.' },
-      { type: 'tip', text: '`SRA r` is a right shift that keeps the top bit instead of filling with 0, so it halves a signed number: -8 (the byte 248, `1111 1000`) becomes -4 (252, `1111 1100`). `SRL` would turn it into 124.' },
+      { type: 'tip', text: '`SRA r` ("shift right arithmetic") is a right shift that keeps the top bit, the sign of a signed number, instead of filling with 0. So it halves a signed number: -8 (the byte 248, `1111 1000`) becomes -4 (252, `1111 1100`). `SRL` ("shift right logical") would turn it into 124.' },
     ],
     task: ['HL holds a 16-bit number.', 'Halve it (rounding down), leaving the answer in HL.', 'Use shifts and rotates, not repeated subtraction.'],
     starterCode: startWith('HL contains a 16-bit number'),
@@ -464,7 +462,7 @@ export default [
       { type: 'text', text: 'Scores, clocks and money are shown to people in decimal. To print an ordinary binary number the program first has to work out its digits, which is slow on a processor with no divide instruction. Binary-coded decimal (BCD) avoids that: each half of a byte (4 bits, called a nibble) holds one digit from 0 to 9, so the digits are always ready to read.' },
       { type: 'text', text: 'Hex is the handy way to write a BCD byte, because each hex digit is one nibble. The number 47 in BCD is the byte `0x47` (`0100 0111`: a 4, then a 7). It is not the ordinary binary number 47.' },
       { type: 'text', text: 'The catch is that `ADD` does not know about BCD. It adds in binary, where a nibble counts up to 15 before it carries, not 9. So 19 + 28, written `0x19 + 0x28`, gives `0x41`, which reads as 41. The right answer is 47.' },
-      { type: 'text', text: 'That is the point of `DAA` ("decimal adjust accumulator"): it corrects A so that it is valid BCD again. It adds 6 to a nibble that went past 9 or carried, skipping the six values (10 to 15) that decimal does not use. Here 9 + 8 = 17 carried out of the low nibble, so `DAA` adds 6 and `0x41` becomes `0x47`. Use it straight after `ADD` or `SUB`; it works only on A.' },
+      { type: 'text', text: 'That is the point of `DAA` ("decimal adjust accumulator"): it corrects A so that it is valid BCD again. After an addition it adds 6 to a nibble that went past 9 or carried, skipping the six values (10 to 15) that decimal does not use. After a subtraction it takes 6 away from a nibble that borrowed. Here 9 + 8 = 17 carried out of the low nibble, so `DAA` adds 6 and `0x41` becomes `0x47`. Use it straight after `ADD` or `SUB`; it works only on A.' },
       {
         type: 'code',
         code: `        ORG 0x8000

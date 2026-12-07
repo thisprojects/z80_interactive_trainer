@@ -1,17 +1,12 @@
 import HintList from './Hint.jsx'
 import ConsolePorts from './ConsolePorts.jsx'
+import CodeBlock from './CodeBlock.jsx'
 
 // `text` with `backticks` shows the quoted part as code.
 function Inline({ text }) {
   return text.split('`').map((part, i) => (i % 2 ? (
     <code key={i} className="rounded bg-slate-800 px-1 font-mono text-[0.85em] text-emerald-300">{part}</code>
   ) : part))
-}
-
-function Code({ children }) {
-  return (
-    <pre className="overflow-x-auto rounded bg-slate-950 p-2 font-mono text-xs leading-relaxed text-slate-200">{children}</pre>
-  )
 }
 
 function Block({ block }) {
@@ -27,9 +22,13 @@ function Block({ block }) {
     case 'code':
       return (
         <figure className="space-y-1">
-          <Code>{block.code}</Code>
+          <CodeBlock code={block.code} />
           {block.prints !== undefined && (
-            <figcaption className="text-xs text-slate-400">Prints: <code className="font-mono text-slate-200">{JSON.stringify(block.prints).slice(1, -1) || '(nothing)'}</code></figcaption>
+            <figcaption className="text-xs text-slate-400">
+              Prints:{' '}
+              {/* output of more than one line is shown as it appears on screen */}
+              <code className={`whitespace-pre font-mono text-slate-200 ${block.prints.includes('\n') ? 'mt-1 block rounded bg-slate-950 p-2' : ''}`}>{block.prints.replace(/\n+$/, '') || '(nothing)'}</code>
+            </figcaption>
           )}
           {block.caption && <figcaption className="text-xs text-slate-400"><Inline text={block.caption} /></figcaption>}
         </figure>
@@ -38,9 +37,9 @@ function Block({ block }) {
       return (
         <div className="space-y-1">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">In a high-level language</div>
-          <Code>{block.high}</Code>
+          <CodeBlock code={block.high} />
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">In Z80</div>
-          <Code>{block.z80}</Code>
+          <CodeBlock code={block.z80} />
         </div>
       )
     case 'table':
@@ -72,7 +71,8 @@ export default function LessonPane({ lesson, index, total, done, onPrevious, onN
   const last = index === total - 1
   return (
     <aside aria-label="Lesson" className="flex min-h-0 min-w-0 flex-col bg-slate-900">
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+      {/* keyed by lesson, so each one opens at the top */}
+      <div key={lesson.id} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         <header>
           <div className="mb-1 flex flex-wrap items-center gap-2 text-xs uppercase tracking-wide">
             <span className="rounded bg-sky-900 px-2 py-0.5 text-sky-300">{lesson.module}</span>

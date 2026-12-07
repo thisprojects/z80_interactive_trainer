@@ -189,15 +189,16 @@ describe('directives and structure', () => {
     }
     expect(() => assemble('  IM 2')).toThrow(/IM/)
     expect(bytes('DI\nEI\nIM 0\nIM 1')).toEqual([0xf3, 0xfb, 0xed, 0x46, 0xed, 0x56])
-    expect(assemble('ini: NOP').segments[0].bytes).toEqual([0]) // a label with a colon is still just a label
   })
-  it('still allows a label that shares its name with an unsupported instruction', () => {
-    expect(assemble('ind EQU 5\n LD A,ind').segments[0].bytes).toEqual([0x3e, 5])
-    expect(assemble('outd DB 7\n HALT').segments[0].bytes).toEqual([7, 0x76])
-    expect(assemble('ini NOP\n HALT').segments[0].bytes).toEqual([0, 0x76])
-    expect(assemble('otir DS 2\n HALT').size).toBe(3)
+  it('refuses as labels the words pasmo keeps for itself', () => {
+    for (const name of ['add', 'ld', 'ret', 'end', 'org', 'db', 'ini', 'high', 'mod', 'if', 'local', 'include', 'i', 'ixh']) {
+      expect(() => assemble(`${name}: NOP`), name).toThrow(/cannot be used as a label/)
+      expect(() => assemble(`  ${name.toUpperCase()}: NOP`), name).toThrow(/cannot be used as a label/)
+    }
+    expect(() => assemble('ind EQU 5')).toThrow(/cannot be used as a label/)
     expect(() => assemble('ind')).toThrow(/IND is not supported/)
     expect(() => assemble('ini 5')).toThrow(/INI is not supported/)
+    for (const name of ['loop', 'again', 'while', 'data', 'swap', 'f', 'dm']) expect(() => assemble(`${name}: NOP`), name).not.toThrow()
   })
   it('is case-insensitive', () => {
     expect(bytes('ld A,b')).toEqual([0x78])
@@ -347,5 +348,48 @@ describe('extended instruction encodings', () => {
   })
   it('does not allow ix or iy as labels', () => {
     expect(err('ix: NOP')).toBeInstanceOf(AsmError)
+  })
+})
+
+describe('expressions and text as pasmo reads them', () => {
+  const words = (e) => { const b = assemble(`DW ${e}`).segments[0].bytes; return b[0] + 256 * b[1] }
+  it.each([
+    ['1<<2+1', 5], ['2+1<<2', 6], ['8>>1+1', 5], ['1<<2*3', 12], ['16>>1*2', 16],
+    ['-1>>4', 0], ['(0-1)>>4', 4095], ['(0-7)/2', 32764], ['-7/2', 65533], ['(0x8000*2)/2', 0], ['300*300/10', 2446], ['(-1)+2', 1],
+  ])('%s is %i', (e, value) => expect(words(e)).toBe(value))
+  it.each(['-1+2', '-5-1', '~1+1', '-(1)+2'])('asks for brackets in %s', (e) => {
+    expect(() => assemble(`DW ${e}`)).toThrow(/brackets/)
+  })
+  it("takes text in single quotes, with no escapes and '' for a quote", () => {
+    const bytes = (s) => assemble(s).segments[0].bytes
+    expect(bytes("DB 'Hi',0")).toEqual([72, 105, 0])
+    expect(bytes("DB 'a''b'")).toEqual([97, 39, 98])
+    expect(bytes("DB 'A\\n'")).toEqual([65, 92, 110])
+    expect(bytes("DB '\\n','A'+1")).toEqual([10, 66])
+    expect(assemble("DB 'abc'\nend1: DB 1").symbols.get('end1')).toBe(0x8003)
+  })
+})
+
+describe('forms checked against pasmo', () => {
+  const out = (s) => assemble(s).segments[0].bytes
+  it('reads a number ending in h as hexadecimal, even when it starts 0B', () => {
+    expect(out('LD HL,0BFFFh')).toEqual([0x21, 0xff, 0xbf])
+    expect(out('LD A,0Bh\nLD A,0B1h\nLD A,0b1h')).toEqual([0x3e, 0x0b, 0x3e, 0xb1, 0x3e, 0xb1])
+    expect(out('LD A,0b101')).toEqual([0x3e, 5])
+  })
+  it.each([
+    ['-2+1', -1], ['-2-1', -3], ['+1-2', -1], ['-1*2+3', 1], ['-(1+1)+5', 3], ['-OFF+1', -3], ['+OFF*2-1', 7], ['+-1', -1],
+  ])('(IX%s) is offset %i', (d, offset) => {
+    expect(out(`OFF EQU 4\nLD A,(IX${d})`)).toEqual([0xdd, 0x7e, offset & 0xff])
+  })
+  it('asks for brackets where a second sign makes the offset or sum ambiguous', () => {
+    expect(() => assemble('LD A,(IX+-1+2)')).toThrow(/brackets/)
+    expect(() => assemble('DB +-1+2')).toThrow(/brackets/)
+  })
+  it('does not take an index register as an RST address or interrupt mode', () => {
+    for (const line of ['RST (IX)', 'IM (IY)']) expect(() => assemble(line), line).toThrow(/Invalid operands/)
+  })
+  it('takes a one-character string in a sum', () => {
+    expect(out('DB "A"+128,"AB","A"')).toEqual([193, 65, 66, 65])
   })
 })

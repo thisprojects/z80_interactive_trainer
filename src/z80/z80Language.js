@@ -2,9 +2,9 @@ import { StreamLanguage } from '@codemirror/language'
 
 const MNEMONICS = new Set((
   'ld push pop ex exx ldi ldir ldd lddr cpi cpir cpd cpdr add adc sub sbc and or xor cp inc dec daa cpl neg ccf scf nop halt di ei ' +
-  'rlca rla rrca rra rlc rl rrc rr sla sra srl sll bit set res jp jr djnz call ret reti rst in out'
+  'rlca rla rrca rra rlc rl rrc rr sla sra srl sll bit set res jp jr djnz call ret rst in out im'
 ).split(' '))
-const DIRECTIVES = new Set('org equ db defb dw defw ds defs end include'.split(' '))
+const DIRECTIVES = new Set('org equ db defb dw defw ds defs end'.split(' '))
 const REGISTERS = new Set("a b c d e h l af bc de hl sp ix iy i r af'".split(' '))
 const CONDITIONS = new Set('nz z nc po pe p m'.split(' '))
 

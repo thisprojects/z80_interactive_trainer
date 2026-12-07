@@ -24,29 +24,31 @@ loop:   LD A,'*'
         HALT`,
         prints: '*****',
       },
+      { type: 'tip', text: 'This counter stays in B because `RST 0x10` keeps BC, DE and HL. Printing a number does not: keep the counter in memory if the loop prints one.' },
       { type: 'tip', text: 'Check your loop at both ends. This one runs the body for counter values 0 to 4, exactly 5 times. Starting at 1 or comparing with a different number would give a different count.' },
     ],
     task: ['Print the numbers 1 to 10, one per line.'],
-    starterCode: startWithScreen('print a number: LD C,A / LD B,0 / CALL 0x2D2B / CALL 0x2DE3', 'newline: LD A,13 / RST 0x10', 'printing a number destroys BC, so keep the counter in D'),
+    starterCode: startWithScreen('print a number: LD C,A / LD B,0 / CALL 0x2D2B / CALL 0x2DE3', 'newline: LD A,13 / RST 0x10'),
     hints: hints(
-      ['Start a counter at 1. Print it, then print a newline, add 1, and decide whether to go round again.', 'You must stop after printing 10, so the loop must end when the counter reaches 11.', 'Printing a number with the ROM routine destroys BC, so keep your counter in another register such as D.'],
+      ['Start a counter at 1. Print it, then print a newline, add 1, and decide whether to go round again.', 'You must stop after printing 10, so the loop must end when the counter reaches 11.', 'Printing a number with the ROM routines destroys A, BC, DE and HL, so no register is safe. Keep the counter in a byte of memory: DB 1 after HALT, with a label.'],
       'A counter from 1 to 10 with a compare against 11.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD D,1          ; counter (not B or C: printing a number uses BC)
-loop:   LD A,D
+loop:   LD A,(count)    ; the counter lives in memory
         LD C,A
         LD B,0
         CALL 0x2D2B
         CALL 0x2DE3     ; print the number
         LD A,13
         RST 0x10        ; then a newline
-        INC D
-        LD A,D
+        LD A,(count)    ; printing destroyed A, so read it again
+        INC A
+        LD (count),A
         CP 11           ; passed 10?
         JR NZ,loop
-        HALT`,
+        HALT
+count:  DB 1`,
     ),
     tests: [{ name: 'prints 1 to 10', expect: { output: '1\n2\n3\n4\n5\n6\n7\n8\n9\n10' } }],
   },
@@ -120,8 +122,7 @@ while:  OR A            ; is A zero?
         SRL A           ; A = A / 2
         INC B
         JR while        ; test again
-done:   LD A,B
-        LD C,A
+done:   LD C,B
         LD B,0
         CALL 0x2D2B
         CALL 0x2DE3     ; prints 5
@@ -244,5 +245,121 @@ col:    LD A,'*'
         HALT`,
     ),
     tests: [{ name: 'four-row triangle', expect: { output: '*\n**\n***\n****' } }],
+  },
+  {
+    id: 'flag-rules',
+    title: 'Which instructions set flags',
+    module: 'Loops',
+    intro: 'A conditional jump acts on the last instruction that changed the flag, which is not always the last instruction.',
+    content: [
+      { type: 'text', text: 'Not every instruction touches the flags. Knowing which do is what lets a loop test the right thing:' },
+      {
+        type: 'table',
+        head: ['Instruction', 'Zero flag', 'Carry flag'],
+        rows: [
+          ['LD', 'unchanged', 'unchanged'],
+          ['INC r, DEC r (one byte)', 'set by the result', 'unchanged'],
+          ['INC rr, DEC rr (a pair)', 'unchanged', 'unchanged'],
+          ['ADD A, SUB, CP', 'set by the result', 'set by the result'],
+        ],
+      },
+      { type: 'text', text: 'The third row is a trap. `DEC BC` sets no flags, so `DEC BC` followed by `JR NZ` does not test BC at all. To ask whether a pair is zero, combine its two halves: `LD A,B` then `OR C` gives zero only when every bit of both is zero. This lets a loop run more than 255 times:' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,0
+        LD BC,300       ; more than one byte can count
+loop:   INC HL
+        DEC BC          ; sets no flags
+        LD A,B
+        OR C            ; zero only when B and C are both zero
+        JR NZ,loop
+        LD B,H
+        LD C,L
+        CALL 0x2D2B
+        CALL 0x2DE3     ; prints 300
+        HALT`,
+        prints: '300',
+      },
+      { type: 'tip', text: 'The test uses A, so keep anything you need from A somewhere else.' },
+    ],
+    task: ['HL holds the address of a block and BC its length, from 1 upwards. The length can be more than 255.', 'Set every byte of the block to 255. Do not write past the end.'],
+    starterCode: startWith('HL contains an address, BC contains a length'),
+    hints: hints(
+      ['Store, move HL on, count BC down, and then you need your own test for BC being zero.', 'LD A,B then OR C sets the Zero flag only when BC is 0.'],
+      'A loop that stores 255 and counts BC down, with the two-byte zero test.',
+      `        ORG 0x8000
+loop:   LD (HL),255
+        INC HL
+        DEC BC          ; sets no flags
+        LD A,B
+        OR C            ; is BC zero?
+        JR NZ,loop
+        HALT`,
+    ),
+    tests: [
+      { name: 'one byte', setup: { registers: { HL: 0x9000, BC: 1 }, memory: { 0x9001: [0] } }, expect: { memory: { 0x9000: [255, 0] } } },
+      { name: '256 bytes', setup: { registers: { HL: 0x9000, BC: 256 }, memory: { 0x9100: [0] } }, expect: { memory: { 0x9000: [...Array(256).fill(255), 0] } } },
+      { name: '600 bytes', setup: { registers: { HL: 0x9000, BC: 600 }, memory: { 0x9258: [0] } }, expect: { memory: { 0x9000: [...Array(600).fill(255), 0] } } },
+    ],
+  },
+  {
+    id: 'shift-multiply',
+    title: 'Multiplying with shift and add',
+    module: 'Loops',
+    intro: 'Repeated addition can take 255 passes. Working through the bits of one number takes eight.',
+    content: [
+      { type: 'text', text: 'Long multiplication in binary is easy, because each digit of the multiplier is 0 or 1. Start with a total of 0. For each bit of the multiplier, top bit first: double the total, then add the other number if the bit is 1. `ADD HL,HL` doubles the total, and `RLCA` pushes the next bit of A into Carry:' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,23         ; the multiplier
+        LD DE,19        ; the other number, as 16 bits
+        LD HL,0         ; the total
+        LD B,8          ; one pass for each bit
+step:   ADD HL,HL       ; total = total * 2
+        RLCA            ; next bit of A into Carry
+        JR NC,skip      ; a 0 bit adds nothing
+        ADD HL,DE
+skip:   DJNZ step
+        LD B,H
+        LD C,L
+        CALL 0x2D2B
+        CALL 0x2DE3     ; 23 * 19 = 437
+        HALT`,
+        prints: '437',
+      },
+      { type: 'tip', text: 'When one number is fixed you need no loop at all. Times 10 is: double, double, add the original, double.' },
+    ],
+    task: ['Register A holds a number from 0 to 255.', 'Leave A multiplied by 100 in HL.'],
+    starterCode: startWith('A contains a number'),
+    hints: hints(
+      ['The answer needs 16 bits, so build it in HL, and add 16-bit pairs to it.', 'Either use the eight-pass loop, with A as the multiplier, 100 in DE and HL starting at 0. Or follow the bits of 100, which is 1100100 in binary: start with A in both HL and DE (widened with a 0 high byte), then for each bit after the first ADD HL,HL, and ADD HL,DE too if the bit is 1.'],
+      'Follow the bits of 100 after the first one: 1, 0, 0, 1, 0, 0.',
+      `        ORG 0x8000
+        LD L,A
+        LD H,0          ; HL = A (the top bit of 100)
+        LD E,A
+        LD D,0          ; DE = A
+        ADD HL,HL
+        ADD HL,DE       ; x3
+        ADD HL,HL       ; x6
+        ADD HL,HL       ; x12
+        ADD HL,HL
+        ADD HL,DE       ; x25
+        ADD HL,HL       ; x50
+        ADD HL,HL       ; x100
+        HALT`,
+    ),
+    tests: [
+      { name: '0', setup: { registers: { A: 0 } }, expect: { registers: { HL: 0 } } },
+      { name: '1', setup: { registers: { A: 1 } }, expect: { registers: { HL: 100 } } },
+      { name: '37', setup: { registers: { A: 37 } }, expect: { registers: { HL: 3700 } } },
+      { name: '255', setup: { registers: { A: 255 } }, expect: { registers: { HL: 25500 } } },
+    ],
   },
 ]

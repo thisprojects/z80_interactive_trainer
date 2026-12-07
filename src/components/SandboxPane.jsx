@@ -13,7 +13,7 @@ export default function SandboxPane({ code, onChange, result, editorKey }) {
       </div>
       <div className="flex min-h-0 min-w-0 flex-col">
         <EditorPane key={editorKey} code={code} onChange={onChange} />
-        <section aria-label="Output" className="h-[35%] min-h-0 shrink-0 overflow-auto border-t border-slate-700 bg-slate-950 p-3 md:h-72">
+        <section aria-label="Output" className="h-[35%] min-h-0 shrink-0 overflow-auto border-t border-slate-700 bg-slate-950 p-3 md:h-[min(18rem,40%)]">
           {!result && <p className="text-sm text-slate-300">Press Run to see your program&apos;s output here.</p>}
           {result?.error && (
             <div className="space-y-2">
@@ -25,9 +25,14 @@ export default function SandboxPane({ code, onChange, result, editorKey }) {
             <div className="space-y-2">
               <Screen output={result.output} />
               <p className="text-sm text-slate-300">
-                {result.timedOut ? 'Stopped: the program ran too long (is there an endless loop?).' : 'Finished (HALT).'}
+                {result.timedOut ? 'Stopped: the program ran too long (is there an endless loop?).' : 'Finished.'}
                 {result.truncated ? ' Output was cut short.' : ''}
               </p>
+              {result.unopened && (
+                <p className="text-sm text-amber-300">
+                  Your program printed before opening the main screen. On a Spectrum, put LD A,2 and CALL 0x1601 before the first print, or the text may not appear there.
+                </p>
+              )}
               <p className="font-mono text-xs text-slate-400">
                 A={hex(result.registers.A, 2)} BC={hex(result.registers.BC, 4)} DE={hex(result.registers.DE, 4)} HL={hex(result.registers.HL, 4)}
               </p>

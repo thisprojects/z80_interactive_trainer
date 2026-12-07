@@ -10,10 +10,12 @@ function resolveAddress(key, program) {
   return program.symbols.get(String(key).toLowerCase())
 }
 
-// Assemble and run source once with an optional setup ({ registers, memory }).
-export function runProgram(source, setup = {}, maxSteps) {
+// Assemble and run source once with an optional setup ({ registers, memory }). With `leftovers`,
+// registers and free memory the setup does not name start with junk rather than 0.
+export function runProgram(source, setup = {}, maxSteps, { leftovers = false } = {}) {
   const program = assemble(source)
   const machine = new Machine()
+  if (leftovers) machine.leaveLeftovers()
   machine.load(program)
   machine.setRegisters(setup.registers)
   for (const [where, bytes] of Object.entries(setup.memory || {})) {
@@ -32,13 +34,15 @@ export function runProgram(source, setup = {}, maxSteps) {
   return { machine, program, ...result, output: machine.output }
 }
 
+const LIST_BYTES = 16 // longer memory checks report only the first wrong byte
+
 const normalise = (s) => s.replace(/\s+$/, '')
 
 function checkTest(challenge, source, test) {
   const failures = []
   let run
   try {
-    run = runProgram(source, test.setup)
+    run = runProgram(source, test.setup, undefined, { leftovers: true })
   } catch (err) {
     return { name: test.name, passed: false, error: err.message, failures: [] }
   }
@@ -51,6 +55,9 @@ function checkTest(challenge, source, test) {
   const { expect = {} } = test
   if (expect.output !== undefined && normalise(run.output) !== normalise(expect.output)) {
     failures.push({ what: 'output', expected: expect.output, actual: run.output })
+  }
+  if (expect.output !== undefined && run.machine.printedUnopened) {
+    failures.push({ what: 'screen channel', expected: 'LD A,2 and CALL 0x1601 before the first print', actual: 'printed without opening the main screen' })
   }
   const call = challenge.requires?.call
   if (call) {
@@ -68,6 +75,9 @@ function checkTest(challenge, source, test) {
     failures.push({ what: 'frames waited', expected: String(expect.frames), actual: String(run.machine.frames) })
   }
   const regs = run.machine.getRegisters()
+  // A final RET takes the return address off the stack. SP is checked as it was before that, so ending
+  // with RET and ending with HALT are judged alike.
+  if (run.returned) regs.SP = (regs.SP - 2) & 0xffff
   for (const [name, want] of Object.entries(expect.registers || {})) {
     const got = regs[name.toUpperCase()]
     if (got !== want) failures.push({ what: `register ${name.toUpperCase()}`, expected: String(want), actual: String(got) })
@@ -81,7 +91,13 @@ function checkTest(challenge, source, test) {
     const got = Array.from(run.machine.memory.slice(addr, addr + bytes.length))
     if (got.some((v, i) => v !== bytes[i])) {
       const named = /^\d+$/.test(String(where)) ? hex(addr, 4) : `${where} (${hex(addr, 4)})`
-      failures.push({ what: `memory at ${named}`, expected: bytes.join(', '), actual: got.join(', ') })
+      if (bytes.length <= LIST_BYTES) {
+        failures.push({ what: `memory at ${named}`, expected: bytes.join(', '), actual: got.join(', ') })
+      } else {
+        // too many to list: report the first byte that is wrong
+        const i = got.findIndex((v, n) => v !== bytes[n])
+        failures.push({ what: `memory at ${hex(addr + i, 4)} (byte ${i + 1} of ${bytes.length} checked from ${named})`, expected: String(bytes[i]), actual: String(got[i]) })
+      }
     }
   }
   return { name: test.name, passed: failures.length === 0, output: run.output, failures }

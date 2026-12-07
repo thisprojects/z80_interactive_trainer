@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App.jsx'
@@ -13,6 +13,11 @@ vi.mock('@uiw/react-codemirror', () => ({
 }))
 
 const openChallenges = () => userEvent.click(screen.getByRole('tab', { name: 'Challenges' }))
+
+// jsdom has no dialogs: answer "OK" to Reset's question unless a test says otherwise
+let confirm
+beforeEach(() => { confirm = vi.spyOn(window, 'confirm').mockReturnValue(true) })
+afterEach(() => confirm.mockRestore())
 
 describe('App: challenges', () => {
   it('uses a 30/70 split with instructions on the left and the editor on the right', async () => {
@@ -168,6 +173,17 @@ describe('App: editor', () => {
     expect(after).toHaveValue(lessons[0].starterCode)
   })
 
+  it('keeps the work if the Reset question is declined, and does not ask when there is none', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(confirm).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('editor'), { target: { value: 'my work' } })
+    confirm.mockReturnValue(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('editor')).toHaveValue('my work')
+  })
+
   it('shows assembly errors and resets to the starter code', async () => {
     render(<App />)
     fireEvent.change(screen.getByLabelText('editor'), { target: { value: '  BOGUS' } })
@@ -200,6 +216,14 @@ describe('App: sandbox', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     expect(screen.getByRole('img', { name: 'Screen output: Hi' })).toBeInTheDocument()
     expect(screen.getByText(/Finished/)).toBeInTheDocument()
+  })
+
+  it('warns when a program prints without opening the screen', async () => {
+    render(<App />)
+    await openSandbox()
+    type("  LD A,'H'\n  RST 0x10\n  HALT\n")
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }))
+    expect(screen.getByText(/printed before opening the main screen/)).toBeInTheDocument()
   })
 
   it('shows numbers printed by the ROM print routines', async () => {

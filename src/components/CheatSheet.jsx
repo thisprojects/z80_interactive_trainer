@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MNEMONICS, PARADIGMS, REGISTERS, FLAGS, CONDITIONS } from '../data/cheatsheet.js'
+import CodeBlock from './CodeBlock.jsx'
 
 function RefTable({ caption, rows }) {
   return (
@@ -35,7 +36,9 @@ export default function CheatSheet({ embedded = false }) {
           <h2 className="text-xl font-bold text-slate-100">Z80 cheat sheet</h2>
           <p className="mt-1 text-sm text-slate-300">
             The instructions this trainer supports, then patterns for loops, conditionals and subroutines.
-            Every example is a complete program: paste it into the editor and press Run.
+            Every example is a complete program: {embedded
+              ? 'paste it into the editor and press Run.'
+              : 'to try one, paste it into the Sandbox and press Run.'}
           </p>
         </header>
 
@@ -87,7 +90,7 @@ export default function CheatSheet({ embedded = false }) {
               <article key={p.id} aria-label={p.title} className="min-w-0 rounded bg-slate-800 p-3">
                 <h4 className="font-semibold text-slate-100">{p.title}</h4>
                 <p className="mb-2 mt-1 text-sm text-slate-300">{p.blurb}</p>
-                <pre className="overflow-x-auto rounded bg-slate-950 p-2 font-mono text-xs leading-relaxed text-slate-200">{p.code}</pre>
+                <CodeBlock code={p.code} />
               </article>
             ))}
           </div>

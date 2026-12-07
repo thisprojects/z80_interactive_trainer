@@ -17,13 +17,26 @@ describe('Machine', () => {
     m.run()
     expect(m.output).toBe('?')
   })
-  it('prints 0 to 65535 and leaves BC and HL unusable afterwards', () => {
+  // The expected values are what the 48K ROM leaves behind.
+  const regsAfter = (source) => {
     const m = new Machine()
-    m.load(assemble('LD HL,5\nLD BC,0\nCALL 0x2D2B\nCALL 0x2DE3\nLD BC,65535\nCALL 0x2D2B\nCALL 0x2DE3\nHALT'))
+    m.load(assemble(`LD BC,0x1111\nLD DE,0x2222\nLD HL,0x3333\nEXX\nLD HL,0x7777\nEXX\n${source}\nHALT`))
     m.run()
-    expect(m.output).toBe('065535')
-    expect(m.cpu.hl).toBe(0)
-    expect(m.cpu.bc).toBe(0)
+    return { ...m.getRegisters(), output: m.output, shadow: [...m.cpu.alt.r.slice(0, 6)] }
+  }
+  it('RST 0x10 keeps BC, DE, HL and HL\' but loses A, the flags, BC\' and DE\'', () => {
+    const r = regsAfter("LD A,'x'\nSCF\nRST 0x10")
+    expect(r).toMatchObject({ A: 0x38, F: 0x5c, BC: 0x1111, DE: 0x2222, HL: 0x3333 })
+    expect(r.shadow).toEqual([0x18, 0x20, 0x00, 0x38, 0x77, 0x77])
+    expect(regsAfter('LD A,13\nRST 0x10')).toMatchObject({ A: 0, shadow: [0x17, 0x21, 0, 0, 0x77, 0x77] })
+  })
+  it('printing a number also loses BC, DE and HL', () => {
+    const r = regsAfter('LD BC,42\nCALL 0x2D2B\nCALL 0x2DE3')
+    expect(r).toMatchObject({ output: '42', A: 0, F: 0x54, BC: 0, DE: 0x5c30, HL: 0x5ca3 })
+  })
+  it('prints 0 to 65535', () => {
+    const r = regsAfter('LD BC,65535\nCALL 0x2D2B\nCALL 0x2DE3\nLD BC,0\nCALL 0x2D2B\nCALL 0x2DE3')
+    expect(r).toMatchObject({ output: '655350', A: 0x38, BC: 0x005c, DE: 0x5cce, HL: 0x5cc9 })
   })
   it('explains misuse of the number and channel routines', () => {
     const early = new Machine()
@@ -32,10 +45,16 @@ describe('Machine', () => {
     const chan = new Machine()
     chan.load(assemble('LD A,1\nCALL 0x1601\nHALT'))
     expect(() => chan.run()).toThrow(/channel 2/)
-    const ok = new Machine()
-    ok.load(assemble('LD A,2\nLD HL,7\nCALL 0x1601\nHALT'))
-    ok.run()
-    expect(ok.cpu.hl).toBe(7)
+  })
+  it('CALL 0x1601 keeps only B and the shadow set, as on the 48K ROM', () => {
+    const r = regsAfter('LD A,2\nSCF\nCALL 0x1601')
+    expect(r).toMatchObject({ A: 0, F: 0x44, BC: 0x1153, DE: 0x0012, HL: 0x5c91 })
+    expect(r.shadow).toEqual([0, 0, 0, 0, 0x77, 0x77])
+  })
+  it('printing a number leaves HL after its last digit that is not 0', () => {
+    for (const [n, hl] of [[7, 0x5ca2], [42, 0x5ca3], [100, 0x5ca2], [1010, 0x5ca4], [60000, 0x5ca2], [65535, 0x5ca6]]) {
+      expect(regsAfter(`LD BC,${n}\nCALL 0x2D2B\nCALL 0x2DE3`).HL, String(n)).toBe(hl)
+    }
   })
   it('OUT to port 0xFE is allowed but prints nothing; other ports are rejected', () => {
     const ok = new Machine()
@@ -76,7 +95,7 @@ describe('Machine', () => {
   it('stops at the step limit', () => {
     const m = new Machine()
     m.load(assemble('loop: JR loop'))
-    expect(m.run(50)).toEqual({ halted: false, steps: 50, timedOut: true })
+    expect(m.run(50)).toEqual({ halted: false, returned: false, steps: 50, timedOut: true })
   })
   it('sets and reads registers and memory', () => {
     const m = new Machine()
@@ -128,5 +147,37 @@ wait:   HALT
       m.load(assemble('EI\nloop: HALT\nJR loop'))
       expect(m.run().timedOut).toBe(true)
     })
+  })
+})
+
+describe('ending and straying', () => {
+  const run = (source) => {
+    const m = new Machine()
+    m.load(assemble(source))
+    return { ...m.run(), output: m.output, m }
+  }
+  it.each([
+    ['a final RET', 'LD A,5\nRET'],
+    ['RET after a subroutine', 'CALL f\nRET\nf: RET'],
+    ['a balanced stack then RET', 'PUSH BC\nPOP BC\nRET'],
+    ['RET with interrupts on', 'EI\nHALT\nRET'],
+    ['a jump to STACK-BC, which returns to the caller', 'JP 0x2D2B'],
+  ])('%s ends the run', (_name, source) => {
+    expect(run(source)).toMatchObject({ halted: true, timedOut: false })
+  })
+  it('CALL 0x0010 and JP to a routine behave like the routine', () => {
+    expect(run("LD A,'a'\nCALL 0x0010\nHALT").output).toBe('a')
+    expect(run("CALL f\nHALT\nf: LD A,'b'\nJP 0x0010").output).toBe('b')
+    expect(run('LD BC,7\nCALL 0x2D2B\nJP 0x2DE3').output).toBe('7')
+  })
+  it.each([
+    ['CALL 0x0DAF', /0x0DAF in the Spectrum ROM/],
+    ['CALL 0x1610', /0x1610/],
+    ['RST 8', /0x0008/],
+    ['RST 0', /restarts/],
+    ['JP 0x4000-1', /0x3FFF/],
+    ['LD A,1', /0x0000.*missing HALT/],
+  ])('%s stops with an explanation', (source, message) => {
+    expect(() => run(source)).toThrow(message)
   })
 })
