@@ -183,11 +183,11 @@ describe('directives and structure', () => {
     expect(assemble('ORG 0\nDS 65536').size).toBe(65536)
   })
   it('rejects unsupported instructions whether or not they are indented', () => {
-    for (const name of ['ini', 'otir', 'reti', 'retn', 'rrd', 'rld']) {
+    for (const name of ['ini', 'ind', 'inir', 'otir', 'outd']) {
       expect(() => assemble(`${name}\nHALT`)).toThrow(new RegExp(`${name.toUpperCase()} is not supported`, 'i'))
       expect(() => assemble(`  ${name}\nHALT`)).toThrow(/is not supported by this trainer/)
     }
-    expect(() => assemble('  IM 2')).toThrow(/IM/)
+    expect(() => assemble('  IM 3')).toThrow(/IM/)
     expect(bytes('DI\nEI\nIM 0\nIM 1')).toEqual([0xf3, 0xfb, 0xed, 0x46, 0xed, 0x56])
   })
   it('refuses as labels the words pasmo keeps for itself', () => {
@@ -391,5 +391,51 @@ describe('forms checked against pasmo', () => {
   })
   it('takes a one-character string in a sum', () => {
     expect(out('DB "A"+128,"AB","A"')).toEqual([193, 65, 66, 65])
+  })
+})
+
+describe('interrupt, digit-rotate and port instructions', () => {
+  it('encodes them as a real Z80 does', () => {
+    expect(bytes('IM 2\nRETI\nRETN\nRLD\nRRD\nLD I,A\nLD A,I\nLD R,A\nLD A,R\nIN B,(C)')).toEqual(
+      [0x5e, 0x4d, 0x45, 0x6f, 0x67, 0x47, 0x57, 0x4f, 0x5f, 0x40].flatMap((op) => [0xed, op]),
+    )
+    expect(() => assemble('LD B,I')).toThrow(/Invalid operands/)
+    expect(() => assemble('IN (HL),(C)')).toThrow(/Invalid operands/)
+  })
+})
+
+describe('macros, conditional assembly and DEFL', () => {
+  it('expands a macro with its parameters, leaving quoted text alone', () => {
+    expect(bytes('two MACRO x, y\n LD A,x\n DB "x"\n LD B,y\n ENDM\n two 1, 2')).toEqual([0x3e, 1, 0x78, 0x06, 2])
+    expect(bytes('one MACRO\n NOP\n ENDM\nhere: one\n DW here')).toEqual([0, 0x00, 0x80])
+  })
+  it('assembles only the chosen branch of IF, including nested ones', () => {
+    expect(bytes('ON EQU 1\n IF ON\n NOP\n ELSE\n HALT\n ENDIF')).toEqual([0])
+    expect(bytes(' IF 0\n IF 1\n NOP\n ENDIF\n ELSE\n HALT\n ENDIF')).toEqual([0x76])
+  })
+  it('lets DEFL change a value down the file', () => {
+    expect(bytes('n DEFL 3\n LD A,n\nn DEFL n+1\n LD A,n')).toEqual([0x3e, 3, 0x3e, 4])
+  })
+  it('takes HIGH and LOW of an address', () => {
+    expect(bytes('LD H,HIGH 0x1234\nLD L,LOW 0x1234')).toEqual([0x26, 0x12, 0x2e, 0x34])
+    expect(() => assemble('LD A,HIGH 0x1234+1')).toThrow(/brackets/)
+  })
+  it.each([
+    ['ELSE', /ELSE without IF/],
+    ['ENDIF', /ENDIF without IF/],
+    [' IF 1\n NOP', /IF without ENDIF/],
+    [' IF 1\n ELSE\n ELSE\n ENDIF', /already has an ELSE/],
+    ['ENDM', /ENDM without MACRO/],
+    ['m MACRO\n NOP', /MACRO without ENDM/],
+    ['m MACRO\nn MACRO\n ENDM\n ENDM', /inside another/],
+    ['m MACRO\n ENDM\nm MACRO\n ENDM', /defined twice/],
+    ['ld MACRO\n ENDM', /cannot be used as a macro name/],
+    ['m MACRO a\n ENDM', /macro parameter/],
+    ['m MACRO\n m\n ENDM\n m', /too deeply/],
+    [' MACRO', /Unknown instruction|needs a name/],
+    [' DEFL 1\n NOP', /needs a label/],
+    ['x: NOP\nx DEFL 1', /defined twice/],
+  ])('%j explains what is wrong', (source, message) => {
+    expect(() => assemble(source)).toThrow(message)
   })
 })

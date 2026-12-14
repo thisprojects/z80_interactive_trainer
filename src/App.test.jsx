@@ -268,4 +268,15 @@ describe('App: sandbox', () => {
     expect(screen.getByRole('tab', { name: 'Sandbox' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('editor').value).toContain("LD A,'Z'")
   })
+
+  it('passes held keys to the program, and shows the display, positioned text and beeps', async () => {
+    render(<App />)
+    await openSandbox()
+    type("  ORG 0x8000\n  LD A,2\n  CALL 0x1601\n  LD A,0xFD\n  IN A,(0xFE)\n  BIT 0,A\n  JR NZ,no\n  LD BC,0x0E1C\n  CALL 0x0DD9\n  LD A,'Y'\n  RST 0x10\nno: LD HL,200\n  LD DE,8\n  CALL 0x03B5\n  LD A,2\n  OUT (0xFE),A\n  DI\n  HALT\n")
+    await userEvent.type(screen.getByRole('textbox', { name: 'Keys held down' }), 'a')
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }))
+    expect(screen.getByRole('img', { name: /Screen output:\s+Y/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Spectrum display, red border' })).toBeInTheDocument()
+    expect(screen.getByText(/Beeped once/)).toBeInTheDocument()
+  })
 })

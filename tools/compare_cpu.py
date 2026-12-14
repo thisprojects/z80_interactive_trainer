@@ -251,13 +251,29 @@ for pre, ix in ((0xDD, 'ix'), (0xFD, 'iy')):
     add(f'EX (SP),{nmx}', [0x21, 0x34, 0x12, 0xE5, pre, 0xE3], **{ix: 0xABCD})
 
 
+# ---- interrupt-register, digit-rotate and port instructions -------------------
+for a in VALS:
+    for v in VALS:
+        for nm, op in (('RLD', 0x6F), ('RRD', 0x67)):
+            add(f'{nm} a={a:02X} m={v:02X}', [0xED, op], a=a, h=PTR >> 8, l=0, mem=v)
+for a in VALS:
+    add(f'LD I,A then LD A,I a={a:02X}', [0xED, 0x47, 0x3E, 0, 0xED, 0x57], a=a)
+for im in (0x46, 0x56, 0x5E):
+    add(f'IM {im:02X}', [0xED, im])
+for op, nm in ((0x4D, 'RETI'), (0x45, 'RETN')):
+    add(nm, [0x21, lo(ORG + 6), hi(ORG + 6), 0xE5, 0xED, op, 0x76])
+for v in VALS:
+    for r, nm in enumerate(('B', 'C', 'D', 'E', 'H', 'L', None, 'A')):
+        if nm:
+            add(f'IN {nm},(C) v={v:02X}', [0xED, 0x40 | r << 3], b=0x7F, c=0xFE, port=v)
+
 def run_ref(case):
     m = z80.Z80Machine()
     m.set_memory_block(ORG, bytes(case['code'] + [0x76]))
     init = case['init']
     m.sp = init.get('sp', 0xF000)
     for k, v in init.items():
-        if k not in ('mem', 'sp', 'mem_at'):
+        if k not in ('mem', 'sp', 'mem_at', 'port'):
             setattr(m, k, v)
     scratch = list(range(16))
     if 'mem' in init:
@@ -267,6 +283,16 @@ def run_ref(case):
     if 'mem_at' in init:
         m.set_memory_block(init['mem_at'][0], bytes([init['mem_at'][1]]))
     m.pc = ORG
+    m.set_input_callback(lambda _port: init.get('port', 0xFF))
+    # count T-states up to the HALT that ends the case: stop on reaching one, before it runs
+    stops = [ORG + i for i, byte in enumerate(case['code'] + [0x76]) if byte == 0x76]
+    for addr in stops:
+        m.set_breakpoint(addr)
+    m.ticks_to_stop = 100000
+    m.run()
+    case['ticks'] = 100000 - m.ticks_to_stop
+    for addr in stops:
+        m.clear_breakpoint(addr)
     m.ticks_to_stop = 100000
     m.run()
     assert m.halted, case['name']

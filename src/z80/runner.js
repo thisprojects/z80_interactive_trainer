@@ -17,6 +17,7 @@ export function runProgram(source, setup = {}, maxSteps, { leftovers = false } =
   const machine = new Machine()
   if (leftovers) machine.leaveLeftovers()
   machine.load(program)
+  machine.setKeys(setup.keys)
   machine.setRegisters(setup.registers)
   for (const [where, bytes] of Object.entries(setup.memory || {})) {
     const addr = resolveAddress(where, program)
@@ -37,6 +38,24 @@ export function runProgram(source, setup = {}, maxSteps, { leftovers = false } =
 const LIST_BYTES = 16 // longer memory checks report only the first wrong byte
 
 const normalise = (s) => s.replace(/\s+$/, '')
+
+const showBeeps = (list) => list.map(([hl, de]) => `HL=${hl} DE=${de}`).join(', ') || 'none'
+
+// Test expectations that compare one thing about the machine: [key, name shown, how to read it, how to show it]
+const MACHINE_CHECKS = [
+  ['frames', 'frames waited', (m) => m.frames],
+  ['screen', 'screen', (m) => m.screenRows(), (rows) => rows.join('\n')],
+  ['border', 'border colour', (m) => m.border],
+  ['beeps', 'beeps', (m) => m.beeps, showBeeps],
+  ['speakerChanges', 'speaker changes', (m) => m.speakerChanges],
+]
+
+// The words in `required` that the source never uses outside comments and quoted text.
+export function missingWords(source, required) {
+  const code = source.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|;.*$/gm, ' ')
+  const used = new Set(code.toLowerCase().match(/\$|\b[a-z_]\w*/g))
+  return required.filter((w) => !used.has(w.toLowerCase()))
+}
 
 function checkTest(challenge, source, test) {
   const failures = []
@@ -71,10 +90,21 @@ function checkTest(challenge, source, test) {
       })
     }
   }
-  if (expect.frames !== undefined && run.machine.frames !== expect.frames) {
-    failures.push({ what: 'frames waited', expected: String(expect.frames), actual: String(run.machine.frames) })
+  const { machine } = run
+  for (const [key, what, read, show = String] of MACHINE_CHECKS) {
+    if (expect[key] === undefined) continue
+    const actual = read(machine)
+    if (show(actual) !== show(expect[key])) failures.push({ what, expected: show(expect[key]), actual: show(actual) })
   }
-  const regs = run.machine.getRegisters()
+  if (expect.tstates !== undefined) {
+    const { min, max } = expect.tstates
+    if (machine.cpu.t < min || machine.cpu.t > max) failures.push({ what: 'T-states taken', expected: `${min} to ${max}`, actual: String(machine.cpu.t) })
+  }
+  const missing = missingWords(source, challenge.requires?.words ?? [])
+  if (missing.length) {
+    failures.push({ what: 'the feature being practised', expected: `your code uses ${missing.map((w) => w.toUpperCase()).join(', ')}`, actual: 'not used' })
+  }
+  const regs = machine.getRegisters()
   // A final RET takes the return address off the stack. SP is checked as it was before that, so ending
   // with RET and ending with HALT are judged alike.
   if (run.returned) regs.SP = (regs.SP - 2) & 0xffff
@@ -100,7 +130,10 @@ function checkTest(challenge, source, test) {
       }
     }
   }
-  return { name: test.name, passed: failures.length === 0, output: run.output, failures }
+  return {
+    name: test.name, passed: failures.length === 0, output: run.output, failures,
+    text: machine.shownText(), display: machine.display(), beeps: machine.beeps.length,
+  }
 }
 
 // Run every test case of a challenge against the user's source.

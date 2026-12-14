@@ -10,7 +10,7 @@ import { MNEMONICS } from '../z80/assembler.js'
 // (LD, ADD ...) plus, where the operands change what it is, a tag for them: ADD IX is not ADD A,
 // and LD A,(IX+d) is not LD A,(HL).
 
-const DIRECTIVES = new Set(['ORG', 'DB', 'DW', 'DS', 'EQU', 'END', 'DEFB', 'DEFW', 'DEFS'])
+const DIRECTIVES = new Set(['ORG', 'DB', 'DW', 'DS', 'EQU', 'END', 'DEFB', 'DEFW', 'DEFS', 'DEFL', 'IF', 'ELSE', 'ENDM', 'MACRO'])
 const word = (s) => /^[A-Za-z]{2,4}$/.test(s)
 
 function formsFor(mnemonic, operands) {

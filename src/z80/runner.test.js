@@ -1,3 +1,4 @@
+import { missingWords, runChallenge as runWords } from './runner.js'
 import { LEFTOVER } from './machine.js'
 import { describe, it, expect } from 'vitest'
 import { runProgram, runChallenge } from './runner.js'
@@ -165,5 +166,19 @@ describe('what a test starts with', () => {
   })
   it('leaves runs outside the tests (examples and the sandbox) starting from 0', () => {
     expect(runProgram('HALT').machine.getRegisters()).toMatchObject({ A: 0, BC: 0, DE: 0, HL: 0 })
+  })
+})
+
+describe('requires.words', () => {
+  it('ignores words that only appear in comments and quoted text', () => {
+    expect(missingWords('; macro\n DB "endm"\n LD A,\';\' ; if', ['macro', 'endm', 'if'])).toEqual(['macro', 'endm', 'if'])
+    expect(missingWords('m MACRO\n ENDM\nn EQU $ - x', ['macro', 'endm', '$'])).toEqual([])
+  })
+  it('fails a test that gets the result without the feature', () => {
+    const task = { requires: { words: ['rld'] }, tests: [{ name: 't', expect: { registers: { A: 0 } } }] }
+    const without = runWords(task, 'LD A,0\nHALT')
+    expect(without.passed).toBe(false)
+    expect(without.results[0].failures[0].expected).toBe('your code uses RLD')
+    expect(runWords(task, 'LD HL,0x9000\nRLD\nLD A,0\nHALT').passed).toBe(true)
   })
 })

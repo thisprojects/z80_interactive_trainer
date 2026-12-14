@@ -105,7 +105,7 @@ loop:   ADD A,B         ; add the current B
       { title: 'Hint 1', body: 'Multiplication is repeated addition: start a running total at zero and add C to it, B times.' },
       { title: 'Hint 2', body: 'DJNZ decrements before it tests, so a counter of 0 makes the loop run 256 times.' },
       { title: 'Hint 3', body: 'INC B followed by DEC B leaves B unchanged but updates the Z flag.' },
-      { title: 'Hint 4', body: 'In outline: clear A, then add C to it B times with a DJNZ loop. If B is 0, test for it first and skip the loop. Adding C 256 times happens to wrap round to the right answer, 0, but it is wasted work, and in a 16-bit total it would be wrong.' },
+      { title: 'Hint 4', body: 'In outline:\n1. Clear A.\n2. If B is 0, stop: the answer is already in A.\n3. Otherwise add C to A, B times, with a DJNZ loop.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
@@ -251,7 +251,7 @@ done:   HALT
       { title: 'Hint 2', body: 'Use a second counter for 5.' },
       { title: 'Hint 3', body: 'Printing a word is a loop of its own. Put it in a subroutine with CALL and RET.' },
       { title: 'Hint 4', body: 'Remember whether either word was printed so you know whether to print the number.' },
-      { title: 'Hint 5', body: 'In outline: N arrives in B, so first store it in a byte of memory. Then keep the current number in B, a countdown from 3 in C and a countdown from 5 in D, and a flag in E recording whether a word was printed. For each number: decrement C and D; when one reaches 0, reload it, print its word and set a bit in E. If E is still 0, print the number, saving BC and DE around the ROM routines because they destroy both. Then a newline, and stop after the limit.' },
+      { title: 'Hint 5', body: 'In outline:\n1. N arrives in B. Store it in a byte of memory.\n2. Keep the current number in B, a countdown from 3 in C and a countdown from 5 in D.\n3. For each number, clear a flag in E, then count C and D down.\n4. When a countdown reaches 0, reload it, print its word and set a bit in E.\n5. If E is still 0, print the number. Save BC and DE around the ROM routines.\n6. Print a newline, and stop after the limit.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
@@ -312,10 +312,11 @@ limit:  DB 0
     tests: [
       { name: 'N = 15', setup: { registers: { B: 15 } }, expect: { output: fizzbuzz(15) } },
       { name: 'N = 5', setup: { registers: { B: 5 } }, expect: { output: fizzbuzz(5) } },
-      { name: 'N = 30', setup: { registers: { B: 30 } }, expect: { output: fizzbuzz(30) } },
+      // no N above 21: a real Spectrum stops to ask "scroll?" once the screen is full
+      { name: 'N = 20', setup: { registers: { B: 20 } }, expect: { output: fizzbuzz(20) } },
       { name: 'N = 1', setup: { registers: { B: 1 } }, expect: { output: fizzbuzz(1) } },
       { name: 'N = 3', setup: { registers: { B: 3 } }, expect: { output: fizzbuzz(3) } },
-      { name: 'N = 100', setup: { registers: { B: 100 } }, expect: { output: fizzbuzz(100) } },
+      { name: 'N = 21', setup: { registers: { B: 21 } }, expect: { output: fizzbuzz(21) } },
     ],
   },
   {
@@ -552,7 +553,7 @@ done:   HALT
     uses: ['array-loop', 'strings', 'sixteen-bit', 'pointers'],
     hints: [
       { title: 'Hint 1', body: 'Work from both ends towards the middle, swapping the byte at the front with the byte at the back.' },
-      { title: 'Hint 2', body: 'Keep one pointer in DE and one in HL. ADD HL,BC moves HL forward by BC bytes, so the last byte is at start + length - 1.' },
+      { title: 'Hint 2', body: 'Keep one pointer in DE and one in HL. The last byte is at start + length - 1. To get there, make BC equal to the length (copy B into C, then set B to 0), ADD HL,BC, then DEC HL.' },
       { title: 'Hint 3', body: 'Stop when the two pointers meet or cross. Compare the high bytes first, then the low bytes, with CP.' },
       { title: 'Hint 4', body: 'LD A,(DE) and LD C,(HL) read the two bytes, and LD (HL),A and LD (DE),A write them back. Only A can be used for the (DE) forms.' },
       { title: 'Hint 5', body: 'In outline: set DE to the start and HL to the last byte. Repeat: if HL is no longer above DE, stop; otherwise swap the two bytes, move DE up and HL down.' },

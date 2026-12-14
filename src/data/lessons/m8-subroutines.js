@@ -1,4 +1,4 @@
-import { startWith, startWithScreen, hints } from './helpers.js'
+import { START, startWith, startWithScreen, hints } from './helpers.js'
 
 export default [
   {
@@ -23,7 +23,7 @@ bang:   LD A,'!'        ; a subroutine
         prints: '!!',
       },
       { type: 'tip', text: 'Put subroutines after the `HALT`. If you put one in the middle of your main program, the processor will run into it by accident.' },
-      { type: 'text', text: '`RET` can also be conditional, like a jump: `RET Z` returns only if the Zero flag is set, and `RET NZ`, `RET C` and `RET NC` work the same way. `CALL Z,label` and the rest are conditional too. A subroutine that can stop early often begins with a test and a `RET cc`.' },
+      { type: 'text', text: '`RET` can also be conditional, like a jump: `RET Z` returns only if the Zero flag is set, and `RET NZ`, `RET C` and `RET NC` work the same way. `CALL Z,label` and the rest are conditional too. A subroutine that can stop early often begins with a test and a `RET cc`, where `cc` stands for a condition such as `Z` or `NC`.' },
     ],
     task: ['Write a subroutine called double that doubles the value in register A.', 'Your main program must use it three times on register A, so that A ends up eight times larger than it started.', 'A is at most 31.'],
     starterCode: '        ORG 0x8000\n\n        ; main program\n\n        HALT\n\n        ; subroutines go after HALT\n',
@@ -111,7 +111,7 @@ average:
     module: 'Subroutines',
     intro: 'The stack is a pile of 16-bit values in memory. Push to save a register pair, pop to get it back.',
     content: [
-      { type: 'text', text: 'The processor keeps a pile of 16-bit values in memory called the stack. `PUSH rr` puts a register pair on top and `POP rr` takes the top one off into a pair. It is last in, first out, like a stack of plates. `PUSH` and `POP` work on `BC`, `DE`, `HL` and `AF`.' },
+      { type: 'text', text: 'The processor keeps a pile of 16-bit values in memory called the stack. `PUSH rr` puts a register pair on top and `POP rr` takes the top one off into a pair. It is last in, first out, like a stack of plates. A register called `SP`, the stack pointer, holds the address of the value on top. `PUSH` and `POP` work on `BC`, `DE`, `HL` and `AF`.' },
       { type: 'text', text: '`CALL` uses the same stack to remember where to return to, and `RET` pops it. That is why your pushes and pops must balance inside a subroutine: a stray extra push makes `RET` jump to the wrong place.' },
       {
         type: 'code',
@@ -217,7 +217,7 @@ more:   LD A,'*'
         EX DE,HL        ; DE = 0x5678, HL = 0x1234
         HALT`,
       },
-      { type: 'tip', text: '`EX (SP),HL` swaps HL with the 16-bit value on top of the stack, leaving SP where it was. The last lesson of this module puts it to work.' },
+      { type: 'tip', text: '`EX (SP),HL` swaps HL with the 16-bit value on top of the stack, leaving SP where it was. The lesson on data after a `CALL` puts it to work.' },
     ],
     task: ['DE holds the address of a byte in memory, and HL holds a 16-bit number.', 'Read the byte at the address in DE into A.', 'Finish with HL holding the address and DE holding the number.'],
     starterCode: startWith('DE contains an address', 'HL contains a number to keep'),
@@ -240,7 +240,7 @@ more:   LD A,'*'
     module: 'Subroutines',
     intro: 'The Z80 has a hidden second set of registers. `EXX` swaps to it in one instruction.',
     content: [
-      { type: 'text', text: 'Besides `BC`, `DE` and `HL`, the Z80 has a second hidden set called the shadow registers, written `BC\'`, `DE\'` and `HL\'`. `EXX` swaps the visible three pairs with the shadow ones in a single instruction. The first `EXX` hands you a fresh set to work in; the second brings your originals back, untouched. `EX AF,AF\'` does the same for `A` and the flags.' },
+      { type: 'text', text: 'Besides `BC`, `DE` and `HL`, the Z80 has a second hidden set called the shadow registers, written `BC\'`, `DE\'` and `HL\'`. `EXX` swaps the visible three pairs with the shadow ones in a single instruction.\nThe first `EXX` hands you a fresh set to work in. The second brings your originals back, untouched. `EX AF,AF\'` does the same for `A` and the flags.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -349,5 +349,124 @@ more:   ADD A,(HL)
       { name: '60 and 11', setup: { registers: { C: 0x5a, HL: 0x1234 } }, expect: { registers: { B: 60, C: 0x5a, A: 11, HL: 0x1234 } } },
       { name: 'other numbers in the same places; BC and HL kept', setup: { registers: { C: 0xc3, HL: 0xbeef }, memory: { first: [3, 1, 2, 3], second: [2, 100, 50] } }, expect: { registers: { B: 6, C: 0xc3, A: 150, HL: 0xbeef } } },
     ],
+  },
+  {
+    id: 'document-routines',
+    title: 'Writing routines you can reuse',
+    module: 'Subroutines',
+    intro: 'Say what a routine needs and changes, and keep its working values where a second call cannot spoil them.',
+    content: [
+      { type: 'text', text: 'Assembly has no function signature, so write one in a comment: what the routine does, its inputs, its outputs and what it changes. A common habit is HL for the address to read, DE for the address to write and BC for a count, which is what the block instructions expect.' },
+      { type: 'text', text: 'Keep a routine\'s temporary values in registers or on the stack, not at a fixed address. A routine can sometimes be run again before its first run has finished (an interrupt can cause this), and the second run would overwrite a fixed address.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD HL,data
+        LD B,3
+        CALL inc_all    ; data becomes 11, 21, 31
+        HALT
+
+; inc_all: add 1 to each byte in a list
+; Input:   HL = first byte, B = count (at least 1)
+; Output:  the list is changed
+; Changes: B, HL, flags
+inc_all:
+next:   INC (HL)
+        INC HL
+        DJNZ next
+        RET
+data:   DB 10,20,30`,
+      },
+    ],
+    task: ['Write a subroutine called mask: it keeps, in each of B bytes starting at HL, only the bits that are set in C (B at least 1).', 'It must leave HL, B and C as it found them. Keep your working values in registers and on the stack.', 'Use it on the 4 bytes at 0x9000, keeping the low four bits of each.'],
+    starterCode: START,
+    hints: hints(
+      ['Push HL and BC at the start of the routine and pop them in reverse order at the end.', 'For each byte: LD A,(HL), then AND C, then LD (HL),A.'],
+      'Save, loop, restore.',
+      `        ORG 0x8000
+        LD HL,0x9000
+        LD B,4
+        LD C,0x0F
+        CALL mask
+        HALT
+
+; mask: keep only the bits set in C, in B bytes at HL
+; Changes: A and flags
+mask:   PUSH BC
+        PUSH HL
+next:   LD A,(HL)
+        AND C
+        LD (HL),A
+        INC HL
+        DJNZ next
+        POP HL
+        POP BC
+        RET`,
+    ),
+    requires: { call: { label: 'mask', min: 1 } },
+    tests: [[0x12, 0x34, 0x56, 0x78], [0xff, 0xf0, 0x0f, 0]].map((bytes, i) => ({
+      name: `set ${i + 1}`,
+      setup: { memory: { 0x9000: bytes } },
+      expect: { memory: { 0x9000: bytes.map((b) => b & 0x0f) }, registers: { HL: 0x9000, B: 4, C: 0x0f } },
+    })),
+  },
+  {
+    id: 'stack-pointer',
+    title: 'Saving the stack pointer',
+    module: 'Subroutines',
+    intro: 'SP can be stored and reloaded, which lets a program leave from deep inside nested calls.',
+    content: [
+      { type: 'text', text: '`LD (address),SP` stores the stack pointer and `LD SP,(address)` brings it back. `LD SP,HL` sets it from HL. Save SP at the start of a job and, if something goes wrong several calls deep, restoring it throws all the return addresses away at once. Then jump to where you want to carry on.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD (saved),SP   ; remember the stack as it is now
+        CALL outer
+back:   HALT            ; reached with B = 0
+outer:  CALL inner
+        LD B,1          ; skipped
+        RET
+inner:  LD B,0
+        LD SP,(saved)   ; drop both return addresses
+        JR back
+saved:  DW 0`,
+      },
+      { type: 'tip', text: 'On a Spectrum SP starts wherever BASIC left it. A program that moves it must put it back before its final `RET`.' },
+    ],
+    task: ['The starter code calls level1, which calls level2, which calls level3.', 'When level3 runs, go straight back to the line labelled back without running the rest of level1 or level2. SP must end as it started.'],
+    starterCode: `        ORG 0x8000
+        LD C,0
+        CALL level1
+back:   HALT
+
+level1: CALL level2
+        INC C           ; must not run
+        RET
+level2: CALL level3
+        INC C           ; must not run
+        RET
+level3: RET
+`,
+    hints: hints(
+      ['Store SP before CALL level1, somewhere you reserve with DW.', 'In level3, reload SP from there and jump to back.'],
+      'Save before, restore inside, jump out.',
+      `        ORG 0x8000
+        LD C,0
+        LD (saved),SP
+        CALL level1
+back:   HALT
+
+level1: CALL level2
+        INC C
+        RET
+level2: CALL level3
+        INC C
+        RET
+level3: LD SP,(saved)
+        JR back
+saved:  DW 0`,
+    ),
+    requires: { call: { label: 'level3', min: 1 } },
+    tests: [{ name: 'straight back', expect: { registers: { C: 0, SP: 0xf000 } } }],
   },
 ]

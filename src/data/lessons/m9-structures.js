@@ -60,7 +60,7 @@ player: DB 100,5,20     ; health, ammo, score`,
     intro: 'The index register `IX` reads and writes a field at a fixed offset without moving the pointer.',
     content: [
       { type: 'text', text: 'Stepping HL through a record is fiddly. The Z80 has two extra pointer registers, `IX` and `IY`, with a special form: `(IX+d)` is the byte `d` bytes after the address in IX (d from -128 to 127). IX never moves, so you can reach any field in any order, and the offset reads like a field name.' },
-      { type: 'compare', high: 'player.score = player.score + 5', z80: 'SCORE   EQU 2\n        LD IX,player\n        LD A,(IX+SCORE)\n        ADD A,5\n        LD (IX+SCORE),A\n        HALT\nplayer: DB 100,5,20' },
+      { type: 'compare', high: 'player.ammo = player.ammo - 1', z80: 'AMMO    EQU 1\n        LD IX,player\n        DEC (IX+AMMO)\n        HALT\nplayer: DB 100,5,20' },
       {
         type: 'code',
         code: `AMMO    EQU 1
@@ -85,7 +85,7 @@ player: DB 100,5,20`,
       { type: 'tip', text: '`IY` is a second index register with the same instructions. On a Spectrum, leave it alone: the ROM relies on IY to find its system variables, so changing it can crash the machine when the ROM prints or handles an interrupt.' },
     ],
     task: ['Create a record called point of three bytes: x 3, y 4 and total 0.', 'Set total (offset 2) to x + y, and double y (offset 1) in place. Leave x alone.'],
-    starterCode: startWith('define the record point with DB after HALT, then use IX on it'),
+    starterCode: startWith('define the record point after HALT, then use IX on it'),
     hints: hints(
       ['Define point with DB after HALT, point IX at it with LD IX,point, then read x with LD A,(IX+0) and add y with ADD A,(IX+1).', 'Store the sum with LD (IX+2),A, then double y: read it, ADD A,A, write it back.'],
       'Define the record, compute the total first, then double y.',
@@ -138,7 +138,7 @@ players: DB 100,5,20    ; health, ammo, score
       { type: 'tip', text: 'Loop over a list of records with a counter in B: do the work with `(IX+field)`, add the record size to IX, and let `DJNZ` count the records.' },
     ],
     task: ['Create a list called players of three records, each three bytes: health, ammo and score. The records are (100, 2, 20), (80, 0, 40) and (60, 7, 0).', 'Set every player\'s ammo to 10, and add 5 to every player\'s score.'],
-    starterCode: startWith('define the list players with DB after HALT, then use IX on it'),
+    starterCode: startWith('define the list players after HALT, then use IX on it'),
     hints: hints(
       ['Define players after HALT: nine DB values, three records of health, ammo and score.', 'Point IX at players, put the number of players in B and the record size in DE. Each pass changes the ammo and score fields with (IX+offset), then moves IX on to the next record.'],
       'A loop of three passes: set the ammo, add to the score, then step IX on by three.',
@@ -171,14 +171,12 @@ players: DB 100,2,20
     module: 'Data structures',
     intro: 'When registers run out, push the parameters on the stack and read them with IX.',
     content: [
-      { type: 'text', text: 'The caller can `PUSH` each parameter, then `CALL`. The `CALL` pushes the return address on top of them, so inside the subroutine the stack looks like this (the stack grows downwards, so the top is at the lowest address):' },
+      { type: 'text', text: 'The caller can `PUSH` each parameter, then `CALL`. The `CALL` pushes the return address on top of them.\nThe stack grows downwards, so the top is at the lowest address. Inside the subroutine it looks like this:' },
       { type: 'table', head: ['Address', 'Holds'], rows: [['SP + 0', 'return address'], ['SP + 2', 'second parameter'], ['SP + 4', 'first parameter']] },
       { type: 'text', text: 'You cannot `POP` the parameters, because that would throw away the return address. Instead copy `SP` into `IX` and read the parameters at fixed offsets, like the fields of a record. There is no `LD IX,SP`, so the way to do it is `LD IX,0` and then `ADD IX,SP`. The subroutine must not spoil the caller\'s `IX`, so it pushes it first. That pushes two more bytes, which moves every offset up by 2.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
         LD HL,10
         PUSH HL         ; first parameter
         LD HL,20
@@ -186,21 +184,17 @@ players: DB 100,2,20
         CALL add_stack
         POP HL          ; the caller clears the parameters
         POP HL          ; (POP does not touch A)
-        LD C,A
-        LD B,0
-        CALL 0x2D2B
-        CALL 0x2DE3     ; prints 30
+        LD C,A          ; C = 30
         HALT
 
 add_stack:
         PUSH IX         ; keep the caller's IX
         LD IX,0
         ADD IX,SP       ; IX = SP, so (IX+0) is the saved IX
-        LD A,(IX+6)     ; (IX+2) return address, (IX+4) second, (IX+6) first
-        ADD A,(IX+4)
+        LD A,(IX+6)     ; the first parameter
+        ADD A,(IX+4)    ; plus the second
         POP IX          ; give IX back
         RET`,
-        prints: '30',
       },
       { type: 'text', text: 'Each parameter is a 16-bit word, low byte first, so with 8-bit values the byte you want is at the lower address. `SUB (IX+4)` subtracts a byte read through `IX`, just as `ADD A,(IX+4)` adds one.' },
       { type: 'tip', text: 'Two rules keep the stack safe. Somebody must remove the parameters after the call (here the caller does), or the stack grows with every call. And the subroutine must `POP` everything it pushed before `RET`, or `RET` returns to the wrong place.' },
@@ -210,7 +204,7 @@ add_stack:
     requires: { call: { label: 'sub_stack', min: 1 } },
     hints: hints(
       ['In the subroutine, PUSH IX, then LD IX,0 and ADD IX,SP. After the PUSH IX, the first parameter is at (IX+6) and the second at (IX+4).', 'Read the first into A, then SUB the second. Finish with POP IX and RET. In the main program, POP twice after the CALL.'],
-      'Push both, call, pop both; the subroutine reads through IX.',
+      'Push both, call, pop both. The subroutine reads through IX.',
       `        ORG 0x8000
         PUSH HL         ; first parameter
         PUSH DE         ; second parameter
@@ -324,21 +318,25 @@ case2:  LD A,'2'
       { type: 'tip', text: 'Despite the brackets, `JP (HL)` does not read memory. It jumps to the address that is in HL.' },
       { type: 'tip', text: 'An index past the end of a jump table sends the processor to whatever address those bytes happen to make. Unless you are sure of the number, check it first: with three cases, `CP 3` then `JR NC,bad`.' },
     ],
-    task: ['A holds 0, 1 or 2.', 'Use a jump table to run one of three pieces of code: 0 puts 10 in B, 1 puts 20 in B and 2 puts 30 in B.', 'Give the table the label table, and finish each case with HALT.'],
-    starterCode: startWith('A contains 0, 1 or 2', 'jump through a table of three addresses'),
+    task: ['A holds a character. The letter a puts 10 in B, b puts 20 and c puts 30, each through a jump table.', 'Any other character puts 0 in B.'],
+    starterCode: startWith('A holds a character'),
     hints: hints(
-      ['Build the table with DW, using the labels of the three pieces of code. The index must be doubled, because each entry is two bytes.', 'Read the entry low byte first, then high byte, into DE. Swap it into HL and JP (HL). Each case ends with its own HALT.'],
-      'Index the table, read the address, jump to it.',
+      ['SUB \'a\' turns the three letters into 0, 1 and 2.', 'CP 3 then JR NC catches everything else, including characters below a.', 'Put 0 in B before you start, then jump through the table as the example does.'],
+      'Turn the letter into an index, check it, then jump.',
       `        ORG 0x8000
+        LD B,0
+        SUB 'a'
+        CP 3
+        JR NC,done      ; not a, b or c
         LD HL,table
         LD E,A
         LD D,0
         ADD HL,DE
-        ADD HL,DE       ; HL = table + 2 * A
+        ADD HL,DE
         LD E,(HL)
         INC HL
         LD D,(HL)
-        EX DE,HL        ; HL = the address
+        EX DE,HL
         JP (HL)
 table:  DW ten,twenty,thirty
 ten:    LD B,10
@@ -346,13 +344,9 @@ ten:    LD B,10
 twenty: LD B,20
         HALT
 thirty: LD B,30
-        HALT`,
+done:   HALT`,
     ),
-    tests: [
-      { name: 'case 0', setup: { registers: { A: 0 } }, expect: { registers: { B: 10 } } },
-      { name: 'case 1', setup: { registers: { A: 1 } }, expect: { registers: { B: 20 } } },
-      { name: 'case 2', setup: { registers: { A: 2 } }, expect: { registers: { B: 30 } } },
-    ],
+    tests: [['a', 10], ['b', 20], ['c', 30], ['d', 0], ['0', 0]].map(([key, b]) => ({ name: key, setup: { registers: { A: key.charCodeAt(0) } }, expect: { registers: { B: b } } })),
   },
   {
     id: 'linked-queue',
@@ -390,56 +384,7 @@ job_c:      DW 0        ; 0: nothing follows
             DB 9`,
         prints: '789',
       },
-      { type: 'tip', text: 'To remove the front node, copy its link into `queue_head`. If that link is 0 the queue is now empty, so set `queue_tail` to 0 as well, or it still points at the node you removed. `LD (queue_head),DE` stores a pair at a label.' },
-      { type: 'text', text: 'Joining works at the other end. The new node gets a link of 0, because nothing follows it. The old tail\'s link is pointed at it, and `queue_tail` moves to it. If the queue was empty there is no old tail, so the new node becomes the head as well. This program joins two jobs to an empty queue, then prints the numbers at the head and the tail:' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        LD DE,job_a
-        CALL enqueue
-        LD DE,job_b
-        CALL enqueue
-        LD HL,(queue_head)
-        CALL show       ; prints 7
-        LD HL,(queue_tail)
-        CALL show       ; prints 8
-        HALT
-
-show:   INC HL          ; step over the link
-        INC HL
-        LD A,(HL)
-        ADD A,'0'
-        RST 0x10
-        RET
-
-enqueue:                ; DE = the new node
-        LD H,D
-        LD L,E
-        LD (HL),0       ; its link is 0: nothing follows
-        INC HL
-        LD (HL),0
-        LD HL,(queue_tail)
-        LD A,H
-        OR L            ; was the queue empty?
-        JR Z,first
-        LD (HL),E       ; the old tail links to the new node
-        INC HL
-        LD (HL),D
-        JR joined
-first:  LD (queue_head),DE
-joined: LD (queue_tail),DE
-        RET
-
-queue_head: DW 0        ; empty to begin with
-queue_tail: DW 0
-job_a:      DW 0
-            DB 7
-job_b:      DW 0
-            DB 8`,
-        prints: '78',
-      },
+      { type: 'text', text: 'The program above only reads the queue. Removing the front item takes three steps:\n1. Read the link stored in the front node.\n2. Store that link in `queue_head`, so the second node is now the front.\n3. If the link was 0, the queue is now empty, so store 0 in `queue_tail` too.\n`LD (queue_head),DE` stores a pair at a label.' },
     ],
     task: [
       'Write a subroutine called dequeue. It removes the front job and returns its number in A. If the queue is empty it returns 0.',
@@ -513,6 +458,163 @@ served:     DS 4`,
         expect: { memory: { served: [1, 2, 3, 4], queue_head: [0x0c, 0x90], queue_tail: [0x0f, 0x90] } },
       },
       { name: 'empty from the start', setup: { memory: { 0: [0xf3, 0xaf, 0x11], queue_head: [0, 0], queue_tail: [0, 0], served: [9, 9, 9, 9] } }, expect: { memory: { served: [0, 0, 0, 0] } } },
+    ],
+  },
+  {
+    id: 'queue-join',
+    title: 'Joining a queue',
+    module: 'Data structures',
+    intro: 'Adding to a linked list only changes links. Nothing has to move.',
+    content: [
+      { type: 'text', text: 'The last lesson took items from the front of a queue. New items normally join at the back, called the tail. The new node gets a link of 0, because nothing follows it.\nThe old tail\'s link is pointed at it, and `queue_tail` moves to it. If the queue was empty there is no old tail, so the new node becomes the head as well.\nThis program joins two jobs to an empty queue, then prints the numbers at the head and the tail:' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD DE,job_a
+        CALL enqueue
+        LD DE,job_b
+        CALL enqueue
+        LD HL,(queue_head)
+        CALL show       ; prints 7
+        LD HL,(queue_tail)
+        CALL show       ; prints 8
+        HALT
+
+show:   INC HL          ; step over the link
+        INC HL
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10
+        RET
+
+enqueue:                ; DE = the new node
+        LD H,D
+        LD L,E
+        LD (HL),0       ; its link is 0: nothing follows
+        INC HL
+        LD (HL),0
+        LD HL,(queue_tail)
+        LD A,H
+        OR L            ; was the queue empty?
+        JR Z,first
+        LD (HL),E       ; the old tail links to the new node
+        INC HL
+        LD (HL),D
+        JR joined
+first:  LD (queue_head),DE
+joined: LD (queue_tail),DE
+        RET
+
+queue_head: DW 0        ; empty to begin with
+queue_tail: DW 0
+job_a:      DW 0
+            DB 7
+job_b:      DW 0
+            DB 8`,
+        prints: '78',
+      },
+      { type: 'text', text: 'Sometimes an item must jump the queue and go straight to the front. A node is laid out as before: a two-byte link, then the number. Going to the front takes three steps:\n1. Copy the address in `queue_head` into the new node\'s link, low byte first. `LD (DE),A` writes one byte. If you move DE on to reach the second byte, move it back afterwards.\n2. Store the new node\'s address in `queue_head`.\n3. If `queue_tail` is 0 the queue was empty, so store the new node\'s address there too.' },
+    ],
+    task: [
+      'The starter calls jump_queue twice on an empty queue, then reads the numbers back.',
+      'Write jump_queue: it puts the node at address DE at the front of the queue, ahead of everyone already there.',
+    ],
+    starterCode: `        ORG 0x8000
+        LD DE,job_a
+        CALL jump_queue
+        LD DE,job_b
+        CALL jump_queue
+
+        ; the rest reads the queue back, so the result can be checked
+        LD HL,(queue_head)
+        CALL number
+        LD B,A          ; B = the number at the front
+        LD HL,(queue_head)
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        EX DE,HL        ; HL = the second node
+        CALL number
+        LD C,A          ; C = the number second in line
+        LD HL,(queue_tail)
+        CALL number
+        LD D,A          ; D = the number at the back
+        HALT
+
+number: INC HL          ; A = the number in the node at HL
+        INC HL
+        LD A,(HL)
+        RET
+
+jump_queue:             ; DE = the new node: write this
+        RET
+
+queue_head: DW 0        ; empty to begin with
+queue_tail: DW 0
+job_a:      DW 0
+num_a:      DB 7
+job_b:      DW 0
+num_b:      DB 8
+`,
+    requires: { call: { label: 'jump_queue', min: 2 } },
+    hints: hints(
+      ['The new node links to whatever is at the head now, and then becomes the head.', 'Copy the two bytes of queue_head into the node with LD (DE),A, then store DE in queue_head.', 'If queue_tail is 0 the queue was empty, so the new node is the tail too.'],
+      'Link to the old head, become the head, and become the tail if there was none.',
+      `        ORG 0x8000
+        LD DE,job_a
+        CALL jump_queue
+        LD DE,job_b
+        CALL jump_queue
+
+        ; the rest reads the queue back, so the result can be checked
+        LD HL,(queue_head)
+        CALL number
+        LD B,A          ; B = the number at the front
+        LD HL,(queue_head)
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        EX DE,HL        ; HL = the second node
+        CALL number
+        LD C,A          ; C = the number second in line
+        LD HL,(queue_tail)
+        CALL number
+        LD D,A          ; D = the number at the back
+        HALT
+
+number: INC HL          ; A = the number in the node at HL
+        INC HL
+        LD A,(HL)
+        RET
+
+jump_queue:             ; DE = the new node
+        LD HL,(queue_head)
+        LD A,L
+        LD (DE),A       ; new link = the old head
+        INC DE
+        LD A,H
+        LD (DE),A
+        DEC DE
+        LD (queue_head),DE
+        LD HL,(queue_tail)
+        LD A,H
+        OR L            ; was the queue empty?
+        RET NZ
+        LD (queue_tail),DE
+        RET
+
+queue_head: DW 0
+queue_tail: DW 0
+job_a:      DW 0
+num_a:      DB 7
+job_b:      DW 0
+num_b:      DB 8`,
+    ),
+    tests: [
+      { name: '8 goes ahead of 7', expect: { registers: { B: 8, C: 7, D: 7 } } },
+      { name: 'other numbers', setup: { memory: { num_a: [1], num_b: [2] } }, expect: { registers: { B: 2, C: 1, D: 1 } } },
     ],
   },
 ]

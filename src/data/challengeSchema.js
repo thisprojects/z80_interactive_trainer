@@ -20,14 +20,17 @@
 //                 { title: 'Spoiler: full solution', spoiler: true, body: '...', code: '...' }],
 //                                                        // the last hint is a spoiler: it shows a complete answer
 //   uses:        ['lesson-id', ...],                      // the lessons it builds on (shown in the pane; ids must exist)
-//   requires:    { call: { label: 'double', min: 3 } },  // optional: the program must define this
+//   requires:    { call: { label: 'double', min: 3 },    // optional: the program must define this
 //                                                        // label and CALL it at least `min` times
+//                  words: ['macro'] },                   // optional: the source must use these words
 //   tests: [{
 //     name:   'test case name',
 //     setup:  { registers: { A: 5 }, memory: { 0x9000: [1, 2, 3] } },   // optional
 //     expect: { output: 'text', registers: { A: 10 }, memory: { 0x9000: [3] } },
 //     //   frames: 5 also checks how many frame interrupts passed (one per HALT while waiting with EI)
 //   // a memory key may also be a label the learner's program defines: memory: { scores: [1, 2, 3] }
+//     // Also: screen: ['row', ...], border: 2, beeps: [[HL, DE]], speakerChanges: 7,
+//     // tstates: { min, max }. setup.keys holds keys down: ['A'] or [{ frame: 3, down: ['A'] }].
 //   }],
 // }
 //
@@ -49,9 +52,13 @@ export function validateTaskFields(c, errors) {
   if (isString(c.id) && !/^[a-z0-9-]+$/.test(c.id)) errors.push('id must be lowercase letters, digits and dashes')
   if (isString(c.starterCode) && !/^\s*ORG\s+0x8000\b/i.test(c.starterCode)) errors.push('starterCode must begin with ORG 0x8000')
   if (c.requires !== undefined) {
-    const call = c.requires?.call
-    if (!call || !isString(call.label) || !Number.isInteger(call.min) || call.min < 1) {
+    const { call, words } = c.requires ?? {}
+    if (call === undefined && words === undefined) errors.push('requires must give requires.call or requires.words')
+    if (call !== undefined && (!isString(call?.label) || !Number.isInteger(call?.min) || call.min < 1)) {
       errors.push('requires.call must be { label: string, min: positive integer }')
+    }
+    if (words !== undefined && !(Array.isArray(words) && words.length > 0 && words.every(isString))) {
+      errors.push('requires.words must be a non-empty array of strings')
     }
   }
   if (!Array.isArray(c.task) || c.task.length === 0 || !c.task.every(isString)) {
@@ -73,7 +80,7 @@ export function validateTaskFields(c, errors) {
     c.tests.forEach((t, i) => {
       if (!isString(t?.name)) errors.push(`tests[${i}].name must be a non-empty string`)
       if (!t?.expect || typeof t.expect !== 'object' || Object.keys(t.expect).length === 0) {
-        errors.push(`tests[${i}].expect must define output, registers or memory`)
+        errors.push(`tests[${i}].expect must say what to check`)
       }
     })
   }

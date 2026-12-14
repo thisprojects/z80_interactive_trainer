@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Machine, ROM, MAX_OUTPUT, TRUNCATED_MARK, FRAME_STEPS } from './machine.js'
+import { Machine, ROM, MAX_OUTPUT, TRUNCATED_MARK, HALT_STEPS } from './machine.js'
 import { assemble } from './assembler.js'
 
 describe('Machine', () => {
@@ -43,7 +43,7 @@ describe('Machine', () => {
     early.load(assemble('CALL 0x2DE3\nHALT'))
     expect(() => early.run()).toThrow(/0x2D2B/)
     const chan = new Machine()
-    chan.load(assemble('LD A,1\nCALL 0x1601\nHALT'))
+    chan.load(assemble('LD A,3\nCALL 0x1601\nHALT'))
     expect(() => chan.run()).toThrow(/channel 2/)
   })
   it('CALL 0x1601 keeps only B and the shadow set, as on the 48K ROM', () => {
@@ -134,7 +134,7 @@ wait:   HALT
       expect(r).toMatchObject({ halted: true, timedOut: false })
       expect(m.cpu.r[0]).toBe(3)
       expect(m.frames).toBe(3)
-      expect(r.steps).toBeGreaterThanOrEqual(3 * FRAME_STEPS)
+      expect(r.steps).toBeGreaterThanOrEqual(3 * HALT_STEPS)
     })
     it('the default handler is EI / RET, so a program with no handler still works', () => {
       const m = new Machine()
@@ -171,7 +171,7 @@ describe('ending and straying', () => {
     expect(run('LD BC,7\nCALL 0x2D2B\nJP 0x2DE3').output).toBe('7')
   })
   it.each([
-    ['CALL 0x0DAF', /0x0DAF in the Spectrum ROM/],
+    ['CALL 0x0D6B', /0x0D6B in the Spectrum ROM/],
     ['CALL 0x1610', /0x1610/],
     ['RST 8', /0x0008/],
     ['RST 0', /restarts/],
@@ -179,5 +179,101 @@ describe('ending and straying', () => {
     ['LD A,1', /0x0000.*missing HALT/],
   ])('%s stops with an explanation', (source, message) => {
     expect(() => run(source)).toThrow(message)
+  })
+})
+
+describe('screen, keyboard, sound and ROM routines', () => {
+  const start = (source, keys) => {
+    const m = new Machine()
+    m.load(assemble(source))
+    m.setKeys(keys)
+    return m
+  }
+  const finish = (source, keys) => {
+    const m = start(source, keys)
+    m.run()
+    return m
+  }
+
+  it('starts with white paper, black ink and a white border', () => {
+    const m = new Machine()
+    expect([m.memory[0x5800], m.memory[0x5aff], m.memory[0x4000], m.border]).toEqual([0x38, 0x38, 0, 7])
+  })
+  it('CALL 0x0DAF clears pixels, colours and text, and leaves what the ROM leaves', () => {
+    const m = finish("LD A,2\nCALL 0x1601\nLD A,'x'\nRST 0x10\nLD A,9\nLD (0x4000),A\nLD (0x5800),A\nCALL 0x0DAF\nHALT")
+    expect([m.memory[0x4000], m.memory[0x5800], m.output, m.screenRows()]).toEqual([0, 0x38, '', []])
+    expect(m.getRegisters()).toMatchObject({ A: 0, BC: 0x1821, DE: 0, HL: 0x4000 })
+  })
+  it('CALL 0x0DD9 sets the print position and leaves the screen address in HL', () => {
+    const m = finish("LD A,2\nCALL 0x1601\nLD BC,0x0E1C\nCALL 0x0DD9\nLD A,'X'\nRST 0x10\nHALT")
+    expect(m.screenRows()[10]).toBe('     X')
+    expect(m.positioned).toBe(true)
+    expect(() => finish('LD BC,0\nCALL 0x0DD9\nHALT')).toThrow(/row 0 to 21/)
+    expect(finish('LD BC,0x0E1C\nCALL 0x0DD9\nHALT').getRegisters()).toMatchObject({ BC: 0x0e1c, DE: 5, HL: 0x4845 })
+  })
+  it('CALL 0x203C prints BC characters from DE', () => {
+    const m = finish('LD A,2\nCALL 0x1601\nLD DE,msg\nLD BC,3\nCALL 0x203C\nHALT\nmsg: DB "Hello"')
+    expect(m.output).toBe('Hel')
+    expect(m.getRegisters()).toMatchObject({ A: 0, BC: 0xffff })
+    expect(finish('LD BC,0\nCALL 0x203C\nHALT').output).toBe('')
+  })
+  it('wraps and scrolls the character screen', () => {
+    const m = finish("LD A,2\nCALL 0x1601\nLD B,40\nloop: LD A,'a'\nRST 0x10\nDJNZ loop\nLD B,30\nnl: LD A,13\nRST 0x10\nDJNZ nl\nLD A,'z'\nRST 0x10\nHALT")
+    expect(m.screenRows().at(-1)).toBe('z')
+    expect(m.screenRows()).toHaveLength(22)
+  })
+  it('reads the keyboard half-rows, a pressed key as a 0 bit', () => {
+    const read = (row, keys) => finish(`LD A,${row}\nIN A,(0xFE)\nHALT`, keys).cpu.a
+    expect(read(0xfd, [])).toBe(0xbf)
+    expect(read(0xfd, ['a'])).toBe(0xbe)
+    expect(read(0xfb, ['a'])).toBe(0xbf)
+    expect(read(0x00, ['SPACE', 'G'])).toBe(0xbf & ~1 & ~16)
+    expect(finish('LD BC,0xF7FE\nIN D,(C)\nHALT', ['5']).cpu.r[2]).toBe(0xaf)
+    expect(() => finish('IN A,(0x1F)\nHALT')).toThrow(/keyboard is port 0xFE/)
+    expect(() => start('HALT', ['F1'])).toThrow(/Unknown key/)
+  })
+  it('CALL 0x15D4 waits for a new key with channel 1 open and interrupts on', () => {
+    const wait = 'EI\nLD A,1\nCALL 0x1601\nCALL 0x15D4\nDI\nHALT'
+    expect(finish(wait, ['A']).cpu.a).toBe(97)
+    expect(finish(wait, ['CAPS', 'A']).cpu.a).toBe(65)
+    expect(finish(wait, ['SPACE']).cpu.a).toBe(32)
+    expect(finish(wait, ['ENTER']).cpu.a).toBe(13)
+    const later = finish(wait, [{ frame: 0, down: [] }, { frame: 4, down: ['7'] }])
+    expect([later.cpu.a, later.frames]).toEqual([55, 4])
+    expect(() => finish(wait)).toThrow(/waiting for a key/)
+    expect(() => finish('CALL 0x15D4', ['A'])).toThrow(/channel 1/)
+    expect(() => finish('LD A,1\nCALL 0x1601\nCALL 0x15D4', ['A'])).toThrow(/EI/)
+    expect(() => finish("LD A,1\nCALL 0x1601\nRST 0x10\nHALT")).toThrow(/channel 1/i)
+  })
+  it('sets the border and counts speaker changes through port 0xFE', () => {
+    const m = finish('LD A,0x12\nOUT (0xFE),A\nLD A,0x02\nOUT (0xFE),A\nHALT')
+    expect([m.border, m.speakerChanges]).toEqual([2, 2])
+  })
+  it('CALL 0x03B5 records the note, overwrites IX and leaves interrupts on', () => {
+    const m = finish('LD HL,0x00C0\nLD DE,0x0040\nCALL 0x03B5\nDI\nHALT')
+    expect(m.beeps).toEqual([[0xc0, 0x40]])
+    expect(m.cpu.t).toBeGreaterThan(100000)
+    expect(m.cpu.ix).toBe(0x03d4)
+  })
+  it.each([
+    [0x00c1, 0x000f, 0x0030, 0x03d3], [0x0137, 0x010f, 0x010d, 0x03d1], [0x02fe, 0x020f, 0x023f, 0x03d2],
+  ])('CALL 0x03B5 with HL=%i leaves what the 48K ROM leaves, and restores the border', (hl, bc, hlAfter, ix) => {
+    const m = finish(`LD A,4\nOUT (0xFE),A\nLD HL,${hl}\nLD DE,2\nCALL 0x03B5\nDI\nHALT`)
+    expect([m.cpu.bc, m.cpu.hl, m.cpu.ix, m.border]).toEqual([bc, hlAfter, ix, 7])
+  })
+  it('counts frames in FRAMES, about every 69888 T-states', () => {
+    const m = finish('EI\nHALT\nHALT\nHALT\nDI\nHALT')
+    expect(m.memory[0x5c78]).toBe(3)
+    expect(m.cpu.t).toBeGreaterThanOrEqual(3 * 69888)
+  })
+  it('calls your own handler in interrupt mode 2', () => {
+    const m = finish([
+      'LD HL,0x9000', 'LD DE,0x9001', 'LD BC,256', 'LD (HL),0x91', 'LDIR', 'LD A,0xC3', 'LD (0x9191),A', 'LD HL,tick', 'LD (0x9192),HL',
+      'LD A,0x90', 'LD I,A', 'IM 2', 'EI', 'HALT', 'HALT', 'DI', 'HALT',
+      'tick: PUSH HL', 'LD HL,count', 'INC (HL)', 'POP HL', 'EI', 'RETI', 'count: DB 0',
+    ].join('\n'))
+    expect(m.memory[m.memory[0x9192] | (m.memory[0x9193] << 8)]).toBe(0xe5)
+    expect(m.output).toBe('')
+    expect(m.frames).toBe(2)
   })
 })

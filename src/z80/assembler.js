@@ -1,5 +1,7 @@
 // Two-pass Z80 assembler for the trainer's subset (see docs/assembler.md). Emits real Z80 machine code.
 
+import { Preprocessor } from './preprocessor.js'
+
 export class AsmError extends Error {
   constructor(message, line) {
     super(line ? `Line ${line}: ${message}` : message)
@@ -23,13 +25,13 @@ const SIMPLE = {
   ldi: [0xed, 0xa0], ldd: [0xed, 0xa8], cpi: [0xed, 0xa1], cpd: [0xed, 0xa9],
   cpir: [0xed, 0xb1], cpdr: [0xed, 0xb9],
   di: [0xf3], ei: [0xfb],
+  rld: [0xed, 0x6f], rrd: [0xed, 0x67], reti: [0xed, 0x4d], retn: [0xed, 0x45],
 }
 const INDEX_PREFIX = { ix: 0xdd, iy: 0xfd }
 // Real Z80 instructions this trainer does not implement. Naming them explicitly stops an
 // un-indented one (e.g. `ini`) from being silently read as a label.
 const UNSUPPORTED = new Set([
   'ini', 'ind', 'inir', 'indr', 'outi', 'outd', 'otir', 'otdr',
-  'retn', 'reti', 'rld', 'rrd',
 ])
 const RESERVED_LABELS = new Set([...Object.keys(REG8), ...Object.keys(REG16), ...Object.keys(COND), 'af', 'ix', 'iy'])
 // Words pasmo will not take as a label: instructions, directives, operators and the other register names.
@@ -40,7 +42,7 @@ const RESERVED_WORDS = `nop halt rlca rrca rla rra cpl scf ccf neg ldir lddr ret
   high low mod not shl shr eq ne lt le gt ge nul defined i r ixh ixl iyh iyl`
 const PASMO_WORDS = new Set(RESERVED_WORDS.split(/\s+/))
 const MAX_ADDRESS = 0x10000
-const DIRECTIVES = new Set(['org', 'equ', 'db', 'defb', 'dw', 'defw', 'ds', 'defs', 'end'])
+const DIRECTIVES = new Set(['org', 'equ', 'defl', 'db', 'defb', 'dw', 'defw', 'ds', 'defs', 'end'])
 export const MNEMONICS = new Set([
   ...Object.keys(SIMPLE), ...Object.keys(ALU_OPS), ...Object.keys(SHIFT_OPS),
   ...Object.keys(BIT_OPS), 'ld', 'inc', 'dec', 'jp', 'jr', 'djnz', 'call', 'push',
@@ -100,6 +102,12 @@ export function evaluate(text, symbols, here, line, allowUndefined = false) {
     if (!tok) throw new AsmError(`Unexpected end of expression "${text.trim()}"`, line)
     if (tok.t === 'num') return tok.v
     if (tok.t === 'here') return here
+    if (tok.t === 'id' && (tok.v === 'high' || tok.v === 'low')) {
+      const v = primary()
+      // HIGH and LOW bind very loosely in pasmo, so ask for brackets rather than guess
+      if (tokens[i]?.t === 'op' && tokens[i].v !== ')') throw new AsmError(`Add brackets to show what ${tok.v.toUpperCase()} applies to in "${text.trim()}"`, line)
+      return tok.v === 'high' ? (v >> 8) & 0xff : v & 0xff
+    }
     if (tok.t === 'id') {
       if (symbols.has(tok.v)) return symbols.get(tok.v)
       if (allowUndefined) { undef = true; return 0 }
@@ -238,7 +246,7 @@ function parseLine(raw, lineNo) {
     const why = bare ? `. "${bare}" is in the first column, so it was read as a label: is it a mistyped instruction?` : ''
     throw new AsmError(`Unknown instruction "${sp[1]}"${why}`, lineNo)
   }
-  if (label && mnemonic === 'equ') return { label, mnemonic, operands: [args.trim()], lineNo }
+  if (label && (mnemonic === 'equ' || mnemonic === 'defl')) return { label, mnemonic, operands: [args.trim()], lineNo }
   return { label, mnemonic, operands: splitOperands(args), lineNo }
 }
 
@@ -257,6 +265,7 @@ function classify(op) {
   if (l === '(bc)' || l === '(de)') return { kind: 'ind', name: l }
   if (l === '(sp)') return { kind: 'ind', name: l }
   if (l === '(c)') return { kind: 'portc' }
+  if (l === 'i' || l === 'r') return { kind: 'special', name: l }
   if (l in COND) return { kind: 'cond', n: COND[l], name: l }
   if (l.startsWith('(') && wrapsWhole(op.trim())) return { kind: 'mem', expr: op.trim().slice(1, -1) }
   return { kind: 'imm', expr: op.trim() }
@@ -444,7 +453,8 @@ function encode(ins, ctx) {
       if (v === undefined && !ctx.final) return [0xed, 0x46]
       if (v === 0) return [0xed, 0x46]
       if (v === 1) return [0xed, 0x56]
-      return fail('Supported forms: IM 0  IM 1 (mode 2 needs a vector table, which this trainer does not have)')
+      if (v === 2) return [0xed, 0x5e]
+      return fail('Supported forms: IM 0  IM 1  IM 2')
     }
     case 'out': {
       need(2)
@@ -455,6 +465,7 @@ function encode(ins, ctx) {
     case 'in': {
       need(2)
       if (ops[0].kind === 'r8' && ops[0].n === 7 && ops[1].kind === 'mem') return [0xdb, n8(ops[1].expr)]
+      if (ops[0].kind === 'r8' && ops[0].n !== 6 && ops[1].kind === 'portc') return [0xed, 0x40 | (ops[0].n << 3)]
       return bad()
     }
     case 'ex': {
@@ -476,6 +487,12 @@ function encode(ins, ctx) {
 function encodeLd(ops, { need, bad, n8, n16, disp, fail }) {
   need(2)
   const [d, s] = ops
+  // the interrupt vector and refresh registers, only to and from A
+  if (d.kind === 'special' || s.kind === 'special') {
+    if (d.kind === 'special' && s.kind === 'r8' && s.n === 7) return [0xed, d.name === 'i' ? 0x47 : 0x4f]
+    if (s.kind === 'special' && d.kind === 'r8' && d.n === 7) return [0xed, s.name === 'i' ? 0x57 : 0x5f]
+    return bad()
+  }
   // index registers
   if (d.kind === 'idx') {
     const pre = INDEX_PREFIX[d.name]
@@ -564,11 +581,29 @@ export function assemble(source) {
     }
   }
 
-  // pass 1: parse, assign addresses, collect labels
-  lines.forEach((raw, idx) => {
-    const lineNo = idx + 1
+  let defls = new Map() // DEFL values in force; replaced on each change, so every line keeps its own
+  // Macros and IF are dealt with line by line during pass 1, so an IF can use any symbol defined above it
+  const preprocessor = new Preprocessor({
+    evaluate: (text, lineNo) => evalNow(text, pc, lineNo),
+    stripComment,
+    splitOperands,
+    isMacroName: (name) => !MNEMONICS.has(name) && !PASMO_WORDS.has(name),
+    isParameterName: (name) => !RESERVED_LABELS.has(name) && !PASMO_WORDS.has(name),
+    error: (message, lineNo) => new AsmError(message, lineNo),
+  })
+
+  for (const { text: raw, lineNo } of preprocessor.lines(lines)) {
     const ins = parseLine(raw, lineNo)
-    if (!ins) return
+    if (!ins) continue
+    ins.defls = defls
+    if (ins.mnemonic === 'defl') {
+      if (!ins.label) throw new AsmError('DEFL needs a label', lineNo)
+      if (symbols.has(ins.label) && !defls.has(ins.label)) throw new AsmError(`Label "${ins.label}" is defined twice`, lineNo)
+      const v = evalNow(ins.operands[0] ?? '', pc, lineNo)
+      symbols.set(ins.label, v)
+      defls = new Map(defls).set(ins.label, v)
+      continue
+    }
     if (ins.label) {
       if (RESERVED_LABELS.has(ins.label)) {
         throw new AsmError(`"${ins.label.toUpperCase()}" is a register or condition name and cannot be used as a label`, lineNo)
@@ -586,10 +621,10 @@ export function assemble(source) {
       const known = evaluate(ins.operands[0] ?? '', symbols, pc, lineNo, true)
       if (known === undefined) pendingEqu.push({ label: ins.label, expr: ins.operands[0], lineNo })
       else symbols.set(ins.label, known)
-      return
+      continue
     }
     if (ins.label) symbols.set(ins.label, pc)
-    if (!ins.mnemonic) return
+    if (!ins.mnemonic) continue
     ins.pc = pc
     if (ins.mnemonic === 'org') {
       const v = evalNow(ins.operands[0] ?? '', pc, lineNo)
@@ -600,7 +635,7 @@ export function assemble(source) {
     } else if (ins.mnemonic === 'end') {
       endExpr = ins.operands[0] || null
       parsed.push(ins)
-      return
+      continue
     } else if (['ds', 'defs'].includes(ins.mnemonic)) {
       const v = evalNow(ins.operands[0] ?? '', pc, lineNo)
       if (!Number.isInteger(v) || v < 0 || v > MAX_ADDRESS) throw new AsmError(`DS size ${v} is not between 0 and 65536`, lineNo)
@@ -616,7 +651,7 @@ export function assemble(source) {
     }
     if (pc > MAX_ADDRESS) throw new AsmError('Program runs past the end of memory (address 65535)', lineNo)
     parsed.push(ins)
-  })
+  }
 
   // resolve EQUs (may reference labels defined later)
   let remaining = pendingEqu
@@ -656,7 +691,8 @@ export function assemble(source) {
 
   for (const ins of parsed) {
     const { mnemonic: mn, lineNo, pc: at } = ins
-    const ev = (e) => evaluate(e, symbols, at, lineNo)
+    const known = ins.defls.size ? new Map([...symbols, ...ins.defls]) : symbols
+    const ev = (e) => evaluate(e, known, at, lineNo)
     if (mn === 'org' || mn === 'end') continue
     if (mn === 'db' || mn === 'defb') {
       const bytes = []

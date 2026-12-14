@@ -1,16 +1,12 @@
-// A small emulated text screen the size of the Spectrum's main screen: 32 columns by 22 lines.
-// Lines wrap at COLS characters and the oldest lines scroll off the top once there are more than ROWS.
-export const COLS = 32
-export const ROWS = 22
+import { TextScreen, COLS, ROWS } from '../z80/textScreen.js'
+
+export { COLS, ROWS }
 
 // Turn the output string into lines of at most COLS characters.
 export function screenLines(output) {
-  const lines = []
-  for (const text of output.split('\n')) {
-    if (text === '') lines.push('')
-    for (let i = 0; i < text.length; i += COLS) lines.push(text.slice(i, i + COLS))
-  }
-  return lines
+  const screen = new TextScreen()
+  screen.write(output)
+  return screen.lines
 }
 
 // The lines still on the screen.

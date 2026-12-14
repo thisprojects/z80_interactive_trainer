@@ -17,7 +17,7 @@ export function Hint({ title, body, spoiler = false, code }) {
       </button>
       {open && (
         <div className="space-y-2 border-t border-slate-700 px-3 py-2 text-sm text-slate-300">
-          <p>{body}</p>
+          <p className="whitespace-pre-line">{body}</p>
           {spoiler && code && <CodeBlock code={code} />}
         </div>
       )}

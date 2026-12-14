@@ -1,4 +1,4 @@
-import Screen from './Screen.jsx'
+import ProgramOutput from './ProgramOutput.jsx'
 
 function TestResult({ r, showScreen }) {
   return (
@@ -7,12 +7,13 @@ function TestResult({ r, showScreen }) {
         {r.passed ? '✓' : '✗'} {r.name}
       </div>
       {r.error && <div className="mt-1 text-red-300">{r.error}</div>}
-      {r.output && (
+      {(r.output || r.display) && (
         <details className="mt-1" open={showScreen}>
           <summary className="cursor-pointer text-xs text-slate-400">Screen</summary>
-          <Screen output={r.output} />
+          <ProgramOutput text={(r.text ?? r.output) || undefined} display={r.display} />
         </details>
       )}
+      {r.beeps > 0 && <ProgramOutput beeps={r.beeps} />}
       {r.failures.map((f) => (
         <div key={f.what} className="mt-1 text-xs text-slate-300">
           <div>{f.what}</div>

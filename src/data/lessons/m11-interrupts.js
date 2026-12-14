@@ -7,7 +7,7 @@ export default [
     module: 'Waiting for the frame',
     intro: '`HALT` does not stop the machine. With interrupts on it sleeps until the next one, which makes it the simplest way to wait.',
     content: [
-      { type: 'text', text: 'Until now `HALT` has meant "the program is finished". What it really does is pause the processor until an interrupt arrives, and then carry on with the next instruction. The Spectrum\'s display hardware raises an interrupt 50 times a second, at the start of every screen frame, and `EI` ("enable interrupts") lets it through. With interrupts on, `HALT` sleeps until the next frame begins. The first one may wait for only part of a frame, but after that a `HALT` in a short loop wakes once every 1/50 of a second. A counter and a `HALT` make a delay: 25 frames is about half a second.' },
+      { type: 'text', text: 'Until now `HALT` has meant "the program is finished". What it really does is pause the processor until an interrupt arrives, then carry on.\nThe display hardware raises an interrupt 50 times a second, at the start of each screen frame. `EI` ("enable interrupts") lets it through. A `HALT` in a loop then wakes once every 1/50 of a second, so 25 of them take about half a second.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -23,27 +23,36 @@ again:  LD A,'.'
         HALT            ; the end`,
         prints: '...',
       },
-      { type: 'text', text: 'Each frame interrupt runs the Spectrum ROM\'s own handler (it scans the keyboard), which then returns to your program. `DI` ("disable interrupts") switches them off again. With interrupts off, a `HALT` would never wake up on a real Spectrum, and only a reset gets out. In the trainer a `HALT` with interrupts off simply ends the program, which is how every earlier lesson finished. So in this trainer a program that has used `EI` ends with `DI` followed by `HALT`. On a real Spectrum you would leave interrupts on and end with `RET`.' },
-      { type: 'tip', text: 'When BASIC starts a machine-code program, interrupts are already on, so on a real Spectrum you only need `EI` after a `DI`. The trainer starts with them off, so every program here that waits must say `EI`.' },
-      { type: 'tip', text: 'A `HALT` that never ends is a classic bug. If your program waits forever, check that you used `EI` before the loop, and that the program has a way out.' },
+      { type: 'text', text: 'Each interrupt runs the ROM\'s own handler, which scans the keyboard and returns. `DI` ("disable interrupts") switches them off again.\nOn a real Spectrum, a `HALT` with interrupts off never wakes. In the trainer it ends the program, so here finish with `DI` then `HALT`. On a real Spectrum, leave interrupts on and end with `RET`.' },
+      { type: 'tip', text: 'BASIC starts your program with interrupts on. The trainer starts with them off, so every program here that waits must say `EI`.' },
+      { type: 'tip', text: 'If a program waits forever, check that you used `EI` before the loop.' },
     ],
-    task: ['Print five * characters, one per frame, then stop.', 'Do the waiting with HALT, so that the program passes exactly five frames, and finish with DI and HALT.'],
-    starterCode: startWithScreen('print 5 stars, waiting one frame after each'),
+    task: ['Write a subroutine called pause that waits for the number of frames in B.', 'Print R, wait 25 frames, print G, wait 50 frames, then print B. Finish with DI and HALT.'],
+    starterCode: startWithScreen('print R, G and B with pauses between them'),
     hints: hints(
-      ['Turn interrupts on with EI before the first HALT, and count the five stars with B and DJNZ.', 'Inside the loop: print a star, then HALT. After the loop, DI and a last HALT.'],
-      'EI, then a counted loop that prints and halts, then DI and HALT.',
+      ['pause is a DJNZ loop with only a HALT inside it, followed by RET.', 'Turn interrupts on with EI first. RST 0x10 keeps B, but load the frame count just before each CALL.'],
+      'One pause routine, called twice.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
         EI
-        LD B,5
-more:   LD A,'*'
+        LD A,'R'
         RST 0x10
-        HALT            ; wait one frame
-        DJNZ more
-        DI              ; no more interrupts
-        HALT            ; finished`,
+        LD B,25
+        CALL pause
+        LD A,'G'
+        RST 0x10
+        LD B,50
+        CALL pause
+        LD A,'B'
+        RST 0x10
+        DI
+        HALT
+pause:  HALT
+        DJNZ pause
+        RET`,
     ),
-    tests: [{ name: 'five stars, five frames', expect: { output: '*****', frames: 5 } }],
+    requires: { call: { label: 'pause', min: 2 } },
+    tests: [{ name: 'three letters, 75 frames', expect: { output: 'RGB', frames: 75 } }],
   },
 ]

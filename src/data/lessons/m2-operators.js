@@ -5,6 +5,7 @@ export default [
     id: 'adding',
     title: 'Adding numbers',
     module: 'Arithmetic and bits',
+    intro: '`ADD` adds a number or a register to A.',
     content: [
       { type: 'text', text: 'Most arithmetic works on register A, the accumulator. `ADD A,x` adds `x` to A and leaves the answer in A. The `x` can be another register or a plain number.' },
       { type: 'compare', high: 'a = a + b', z80: 'ADD A,B' },
@@ -151,7 +152,7 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'There is no multiply instruction. Shifting the bits left or right doubles or halves a number.',
     content: [
-      { type: 'text', text: 'Binary works like decimal: shift every digit one place left and the number grows by its base. In decimal that is times 10; in binary it is times 2. `SLA r` ("shift left") doubles a register, and `SRL r` ("shift right") halves it, dropping the remainder.' },
+      { type: 'text', text: 'Binary works like decimal: shift every digit one place left and the number grows by its base. In decimal that is times 10. In binary it is times 2. `SLA r` ("shift left") doubles a register, and `SRL r` ("shift right") halves it, dropping the remainder.' },
       { type: 'compare', high: 'x = x * 2\nx = x // 2', z80: 'SLA A\nSRL A' },
       {
         type: 'code',
@@ -163,12 +164,12 @@ export default [
         HALT`,
       },
       { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Other multipliers can be built from shifts and additions (times 10 is times 8 plus times 2), and a loop handles any number. You will meet both later.' },
-      { type: 'tip', text: 'A shift that pushes a 1 out of the top (or bottom) leaves it in the Carry flag. You will use that in the next lessons.' },
+      { type: 'tip', text: 'A shift that pushes a 1 out of the top (or bottom) leaves it in the Carry flag. A flag is a single yes-or-no bit that the processor sets to record what just happened. You will use flags in later lessons.' },
     ],
     task: ['Register A holds a number from 0 to 31.', 'Put A divided by 4 (rounded down) into register B.', 'Then multiply A by 8, leaving the answer in A.'],
     starterCode: startWith('A contains a number from 0 to 31'),
     hints: hints(
-      ['Divide first, while A still holds the original number: copy A to B, then shift B.', 'Dividing by 4 is two right shifts; multiplying by 8 is three left shifts.'],
+      ['Divide first, while A still holds the original number: copy A to B, then shift B.', 'Dividing by 4 is two right shifts. Multiplying by 8 is three left shifts.'],
       'Copy to B and halve it twice, then double A three times.',
       `        ORG 0x8000
         LD B,A
@@ -267,7 +268,7 @@ export default [
     intro: 'Pair up registers to hold numbers up to 65535: `BC`, `DE` and `HL`.',
     content: [
       { type: 'text', text: 'Eight bits is not always enough. `B` and `C` together form a 16-bit register `BC`, and likewise `D` and `E` make `DE` and `H` and `L` make `HL`. A pair holds 0 to 65535. You load it with `LD HL,1000`, and `INC` and `DEC` work on pairs too.' },
-      { type: 'text', text: 'Adding is more limited: `ADD HL,rr` adds BC, DE or HL to HL, and HL is the only pair that can receive the answer.' },
+      { type: 'text', text: 'Adding is more limited: `ADD HL,rr` adds a pair (written `rr`: BC, DE or HL) to HL, and HL is the only pair that can receive the answer.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -300,20 +301,20 @@ export default [
   },
   {
     id: 'carry',
-    title: 'The carry flag and bigger sums',
+    title: 'The Carry flag and bigger sums',
     module: 'Arithmetic and bits',
     intro: 'A byte only holds 0 to 255. The Carry flag lets you add bigger numbers by working on one byte at a time.',
     content: [
-      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and wrapped. `200 + 100` leaves 44 in A and Carry set; `20 + 30` leaves Carry clear. The carry is the overflow: the 256 that did not fit in the byte.' },
-      { type: 'text', text: 'That lets you add numbers bigger than 255 one byte at a time, like adding on paper and carrying a 1 into the next column. In a pair such as `BC`, B is the high byte and C the low byte, so `BC = B x 256 + C`: 496 is B = 1 and C = 240. Add the low bytes first with `ADD`, because nothing has been carried into them yet. Then add the high bytes with `ADC A,x` ("add with carry"), which also adds the carry from the low bytes.' },
-      { type: 'text', text: 'Here is 496 + 288. A is the only register that can do the sum, so each pair of bytes goes through A and the answer is built up in HL:' },
+      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and wrapped. `200 + 100` leaves 44 in A with Carry set. `20 + 30` leaves Carry clear.' },
+      { type: 'text', text: 'So you can add big numbers one byte at a time, like carrying a 1 on paper. In `BC`, B is the high byte and C the low byte, so 496 is B = 1 and C = 240.\nAdd the low bytes first with `ADD`. Then add the high bytes with `ADC A,x` ("add with Carry"), which also adds the Carry.' },
+      { type: 'text', text: 'Here is 496 + 288. Each pair of bytes goes through A, and the answer is built up in HL:' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD BC,496       ; B = 1, C = 240
         LD DE,288       ; D = 1, E = 32
         LD A,C          ; low byte of BC
-        ADD A,E         ; + low byte of DE: 240 + 32 = 272, too big, so A = 16 and carry is set
+        ADD A,E         ; 240 + 32 = 272: A = 16, carry set
         LD L,A          ; low byte of the answer
         LD A,B          ; high byte of BC
         ADC A,D         ; + high byte of DE + carry: 1 + 1 + 1 = 3
@@ -321,13 +322,13 @@ export default [
         HALT            ; HL = 3 x 256 + 16 = 784`,
         caption: 'H = 3 and L = 16, which is 3 x 256 + 16 = 784, or 496 + 288.',
       },
-      { type: 'tip', text: 'If you used `ADC` on the low byte, it would add whatever Carry was left over from earlier code, and the answer could be one too big. `LD` never touches the flags, so the carry survives the loads in between.' },
-      { type: 'tip', text: 'For 16 bits `ADD HL,rr` does all this in one step. The carry matters again for numbers bigger than 16 bits: a later lesson chains `ADD` and `ADC` to add 32-bit numbers.' },
+      { type: 'tip', text: '`ADC` on the low byte would add any Carry left over from earlier code. `LD` never changes the flags, so the Carry survives the loads in between.' },
+      { type: 'tip', text: '`ADD HL,rr` does all this in one step for 16 bits. A later lesson adds 32-bit numbers with `ADD` and `ADC`.' },
     ],
-    task: ['BC and DE hold 16-bit numbers (B and D are the high bytes).', 'Add DE to BC using 8-bit instructions, so that the carry passes from the low byte to the high byte.', 'Leave the sum in BC.'],
+    task: ['BC and DE hold 16-bit numbers (B and D are the high bytes).', 'Add DE to BC using 8-bit instructions, so that the Carry passes from the low byte to the high byte.', 'Leave the sum in BC.'],
     starterCode: startWith('BC and DE contain 16-bit numbers', 'use ADD and ADC on A, not ADD HL'),
     hints: hints(
-      ['Add the low bytes first: C and E.', 'Add the high bytes second with ADC, which includes the carry from the low bytes. A is the only register that can do the sum.'],
+      ['Add the low bytes first: C and E.', 'Add the high bytes second with ADC, which includes the Carry from the low bytes. A is the only register that can do the sum.'],
       'Low bytes with ADD, high bytes with ADC.',
       `        ORG 0x8000
         LD A,C
@@ -351,12 +352,12 @@ export default [
     intro: 'A rotate is a shift where the bit that falls off one end comes back in at the other, so no bit is lost.',
     content: [
       { type: 'text', text: 'A shift (`SLA`, `SRL`) pushes a bit off the end and fills the gap with 0. A rotate sends the bit round to the other end instead. `RLCA` ("rotate left circular, accumulator") moves every bit of A one place left, and the top bit comes back in at the bottom. `RRCA` goes the other way. The bit that moved round is also copied into the Carry flag.' },
-      { type: 'compare', high: 'x = ((x << 1) | (x >> 7)) & 0xFF', z80: 'RLCA' },
+      { type: 'compare', high: 'bits = \'10000001\'\nbits = bits[1:] + bits[0]   # the first digit moves to the end', z80: 'RLCA' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,0x81       ; 1000 0001
-        RLCA            ; 0000 0011: the top 1 came round to the bottom
+        RLCA            ; 0000 0011: the top 1 came round
         LD B,A
         RRCA            ; 1000 0001: and back again
         HALT`,
@@ -384,22 +385,22 @@ export default [
   },
   {
     id: 'rotate-carry',
-    title: 'Rotating through the carry flag',
+    title: 'Rotating through the Carry flag',
     module: 'Arithmetic and bits',
     intro: '`RL` and `RR` rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
     content: [
-      { type: 'text', text: '`RL r` ("rotate left") rotates a register left but, instead of wrapping the top bit round, it puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right") does the same to the right. `RLA` and `RRA` are the one-byte versions for A, the accumulator. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
+      { type: 'text', text: '`RL r` ("rotate left") puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right") does the same the other way.\n`RLA` and `RRA` are the one-byte versions for A. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
       { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD HL,448       ; H = 1, L = 192
-        SLA L           ; L = 128, and the lost top bit (1) is in Carry
+        SLA L           ; L = 128, the top bit is in Carry
         RL H            ; H = 3: the carry came in at the bottom
         HALT            ; HL = 3 * 256 + 128 = 896`,
       },
       { type: 'text', text: 'Halving goes the other way, from the high byte to the low byte: `SRL H` first, so its bottom bit drops into Carry, then `RR L` to bring that bit in at the top of the low byte.' },
-      { type: 'tip', text: '`SRA r` ("shift right arithmetic") is a right shift that keeps the top bit, the sign of a signed number, instead of filling with 0. So it halves a signed number: -8 (the byte 248, `1111 1000`) becomes -4 (252, `1111 1100`). `SRL` ("shift right logical") would turn it into 124.' },
+      { type: 'tip', text: '`SRA r` ("shift right arithmetic") keeps the top bit, which is the sign of a signed number. So it turns -8 (`1111 1000`) into -4 (`1111 1100`). `SRL` fills with 0 and would give 124.' },
     ],
     task: ['HL holds a 16-bit number.', 'Halve it (rounding down), leaving the answer in HL.', 'Use shifts and rotates, not repeated subtraction.'],
     starterCode: startWith('HL contains a 16-bit number'),
@@ -408,7 +409,7 @@ export default [
       'SRL H, then RR L.',
       `        ORG 0x8000
         SRL H           ; high byte / 2, bottom bit into Carry
-        RR L            ; low byte / 2, with that bit coming in at the top
+        RR L            ; low byte / 2, Carry comes in at the top
         HALT`,
     ),
     tests: [
@@ -422,10 +423,10 @@ export default [
     id: 'adc-sbc-hl',
     title: '16-bit subtraction with SBC',
     module: 'Arithmetic and bits',
-    intro: 'There is no 16-bit `SUB`. `SBC HL,rr` subtracts including the carry, so you clear the carry first.',
+    intro: 'There is no 16-bit `SUB`. `SBC HL,rr` subtracts including the Carry, so you clear the Carry first.',
     content: [
-      { type: 'text', text: 'For 16-bit numbers the Z80 has `ADC HL,rr` and `SBC HL,rr`: add or subtract a pair, plus or minus the carry flag. There is no plain 16-bit subtract, so to do `HL = HL - DE` you make sure the carry is clear first and then use `SBC`.' },
-      { type: 'text', text: '`OR A` is the usual way to clear the carry. The Z80 designers decided that every logical instruction (`AND`, `OR`, `XOR`) resets Carry, because nothing can overflow in a logical operation. `OR A` borrows that rule: it changes nothing in A but still clears Carry, in one byte. There is no "clear carry" instruction.' },
+      { type: 'text', text: 'For 16-bit numbers the Z80 has `ADC HL,rr` and `SBC HL,rr`: add or subtract a pair, plus or minus the Carry flag. There is no plain 16-bit subtract, so to do `HL = HL - DE` you make sure the Carry is clear first and then use `SBC`.' },
+      { type: 'text', text: '`OR A` is the usual way to clear the Carry. The Z80 designers decided that every logical instruction (`AND`, `OR`, `XOR`) resets Carry, because nothing can overflow in a logical operation. `OR A` borrows that rule: it changes nothing in A but still clears Carry, in one byte. There is no "clear Carry" instruction.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -435,59 +436,22 @@ export default [
         SBC HL,DE       ; HL = 5000 - 1234 = 3766
         HALT`,
       },
-      { type: 'tip', text: 'If you forget `OR A`, a carry left over from some earlier instruction will make the answer one too small.' },
+      { type: 'tip', text: 'If you forget `OR A`, a Carry left over from some earlier instruction will make the answer one too small.' },
     ],
     task: ['HL and DE hold 16-bit numbers, and HL is at least as large as DE.', 'Subtract DE from HL, leaving the answer in HL.'],
     starterCode: startWith('HL >= DE, both are 16-bit numbers'),
     hints: hints(
-      ['SBC HL,DE subtracts DE and the carry flag.', 'Clear the carry first so that a leftover carry does not take one extra away. It may be set when your program starts.'],
-      'Clear the carry, then SBC.',
+      ['SBC HL,DE subtracts DE and the Carry flag.', 'Clear the Carry first so that a leftover Carry does not take one extra away. It may be set when your program starts.'],
+      'Clear the Carry, then SBC.',
       `        ORG 0x8000
         OR A            ; clear carry
         SBC HL,DE       ; HL = HL - DE
         HALT`,
     ),
     tests: [
-      { name: '1000 - 1 with a stray carry', setup: { registers: { HL: 1000, DE: 1, F: 1 } }, expect: { registers: { HL: 999 } } },
-      { name: '0x1000 - 0x0001 with a stray carry', setup: { registers: { HL: 0x1000, DE: 1, F: 1 } }, expect: { registers: { HL: 0x0fff } } },
+      { name: '1000 - 1 with a stray Carry', setup: { registers: { HL: 1000, DE: 1, F: 1 } }, expect: { registers: { HL: 999 } } },
+      { name: '0x1000 - 0x0001 with a stray Carry', setup: { registers: { HL: 0x1000, DE: 1, F: 1 } }, expect: { registers: { HL: 0x0fff } } },
       { name: '5 - 5', setup: { registers: { HL: 5, DE: 5 } }, expect: { registers: { HL: 0 } } },
-    ],
-  },
-  {
-    id: 'bcd',
-    title: 'Decimal arithmetic with DAA',
-    module: 'Arithmetic and bits',
-    intro: 'Binary-coded decimal keeps one decimal digit in each half of a byte. `DAA` repairs the result of adding two of them.',
-    content: [
-      { type: 'text', text: 'Scores, clocks and money are shown to people in decimal. To print an ordinary binary number the program first has to work out its digits, which is slow on a processor with no divide instruction. Binary-coded decimal (BCD) avoids that: each half of a byte (4 bits, called a nibble) holds one digit from 0 to 9, so the digits are always ready to read.' },
-      { type: 'text', text: 'Hex is the handy way to write a BCD byte, because each hex digit is one nibble. The number 47 in BCD is the byte `0x47` (`0100 0111`: a 4, then a 7). It is not the ordinary binary number 47.' },
-      { type: 'text', text: 'The catch is that `ADD` does not know about BCD. It adds in binary, where a nibble counts up to 15 before it carries, not 9. So 19 + 28, written `0x19 + 0x28`, gives `0x41`, which reads as 41. The right answer is 47.' },
-      { type: 'text', text: 'That is the point of `DAA` ("decimal adjust accumulator"): it corrects A so that it is valid BCD again. After an addition it adds 6 to a nibble that went past 9 or carried, skipping the six values (10 to 15) that decimal does not use. After a subtraction it takes 6 away from a nibble that borrowed. Here 9 + 8 = 17 carried out of the low nibble, so `DAA` adds 6 and `0x41` becomes `0x47`. Use it straight after `ADD` or `SUB`; it works only on A.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,0x19       ; BCD 19
-        ADD A,0x28      ; A = 0x41: wrong in decimal
-        DAA             ; A = 0x47: BCD 47, correct
-        HALT`,
-      },
-      { type: 'tip', text: 'DAA also sets the Carry flag when the decimal result passes 99, so you can chain it across bytes with `ADC` just like binary arithmetic.' },
-    ],
-    task: ['A and B each hold a two-digit BCD number.', 'Add them as decimal numbers, leaving the BCD result in A. The sum is at most 99.'],
-    starterCode: startWith('A and B hold BCD numbers, e.g. 0x25 means 25'),
-    hints: hints(
-      ['Add as normal.', 'Then run the adjustment instruction straight away, before anything changes the flags.'],
-      'ADD then DAA.',
-      `        ORG 0x8000
-        ADD A,B         ; binary add
-        DAA             ; fix it up as decimal
-        HALT`,
-    ),
-    tests: [
-      { name: '19 + 28', setup: { registers: { A: 0x19, B: 0x28 } }, expect: { registers: { A: 0x47 } } },
-      { name: '45 + 37', setup: { registers: { A: 0x45, B: 0x37 } }, expect: { registers: { A: 0x82 } } },
-      { name: '09 + 01', setup: { registers: { A: 0x09, B: 0x01 } }, expect: { registers: { A: 0x10 } } },
-      { name: '50 + 49', setup: { registers: { A: 0x50, B: 0x49 } }, expect: { registers: { A: 0x99 } } },
     ],
   },
 ]

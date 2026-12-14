@@ -9,8 +9,9 @@ How the project's correctness is checked, and how to re-run each check. Numbers 
 | Browser tests | `npm run e2e` | Headless Playwright Chromium. Types every reference solution into the real editor; also checks layout (including phone sizes), keyboard use, accessibility names, contrast, console health, hints, saving, errors and that no solution ships in the bundle. |
 | Assembler against `pasmo` | `npm run check:assembler` | Needs `pasmo`. Covers every reference solution plus `tools/samples/*.asm`. Differences by design: `0b` numbers, `^`, `'\n'` escapes, a sign straight after an operator (`2*-3`) and a leading parenthesis are accepted by us but not by `pasmo`, so they are only in unit tests. |
 | CPU against the Python `z80` package | `pip install -r tools/requirements.txt` then `python -I tools/compare_cpu.py` | Compares A, F, BC, DE, HL, SP, PC, memory and the stack for ALU, rotates, shifts, bit ops, 16-bit adds, block moves, every jump/call/return condition with every flag value, DJNZ, PUSH/POP, loads and EX. `--strict` also compares the undocumented flag bits 3 and 5, which we do not model. |
+| Solutions and examples on an emulated 48K Spectrum | `python3 -I tools/fuse/run.py` | macOS with Fuse and `pasmo`; not in CI. See "Testing in Fuse" in `CLAUDE.md` for what it does not check. |
 
-CI (`.github/workflows/ci.yml`) runs all of these. Its permissions are read-only, actions are pinned to commit hashes, and Dependabot (`.github/dependabot.yml`) proposes updates; `@playwright/test` is excluded from updates on purpose.
+CI (`.github/workflows/ci.yml`) runs all of these but the Fuse check. Its permissions are read-only, actions are pinned to commit hashes, and Dependabot (`.github/dependabot.yml`) proposes updates; `@playwright/test` is excluded from updates on purpose.
 
 ## Mutation check
 

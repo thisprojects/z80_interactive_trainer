@@ -16,6 +16,17 @@ if (spawnSync('pasmo', ['--version']).error) {
   process.exit(2)
 }
 
+// pasmo --bin writes everything from the lowest address to the highest, with zeros in any gap (between
+// two ORGs, say), so lay our blocks out the same way. A block at the wrong address then shows up too.
+function image(segments) {
+  const used = segments.filter((s) => s.bytes.length)
+  if (!used.length) return Buffer.alloc(0)
+  const start = Math.min(...used.map((s) => s.addr))
+  const out = Buffer.alloc(Math.max(...used.map((s) => s.addr + s.bytes.length)) - start)
+  for (const s of used) out.set(s.bytes, s.addr - start)
+  return out
+}
+
 const samplesDir = new URL('./samples/', import.meta.url)
 const sources = Object.entries(solutions).map(([id, src]) => [`solution:${id}`, src])
 for (const f of readdirSync(samplesDir).filter((n) => n.endsWith('.asm'))) {
@@ -35,7 +46,7 @@ try {
       bad++
       continue
     }
-    const ours = Buffer.from(assemble(src).segments.flatMap((s) => s.bytes))
+    const ours = image(assemble(src).segments)
     if (ours.equals(readFileSync(out))) console.log(`identical ${name} (${ours.length} bytes)`)
     else { console.log(`DIFFERENT ${name}`); bad++ }
   }

@@ -19,6 +19,7 @@ export default function App({ onHome }) {
   const challengeState = useActivity(challenges, CHALLENGE_KEYS)
 
   const sandboxState = useSandbox()
+  const [heldKeys, setHeldKeys] = useState('') // keys held down while the sandbox program runs
 
   const sandbox = tab === 'sandbox'
   const learning = tab === 'learn'
@@ -29,9 +30,10 @@ export default function App({ onHome }) {
 
   const runSandbox = () => {
     try {
-      const run = runProgram(sandboxState.code)
+      const run = runProgram(sandboxState.code, { keys: heldKeys.split(/[\s,]+/).filter(Boolean) })
       sandboxState.setResult({
         output: run.output, timedOut: run.timedOut, truncated: run.machine.truncated,
+        text: run.machine.shownText(), display: run.machine.display(), beeps: run.machine.beeps.length,
         registers: run.machine.getRegisters(), unopened: run.machine.printedUnopened,
       })
     } catch (err) {
@@ -92,6 +94,11 @@ export default function App({ onHome }) {
           onChange={sandboxState.setCode}
           result={sandboxState.result}
           editorKey={`sandbox:${sandboxState.resetCount}`}
+          keys={heldKeys}
+          onKeysChange={(value) => {
+            setHeldKeys(value)
+            sandboxState.setResult(null)
+          }}
         />
       ) : showCheatSheet ? <CheatSheet /> : (
         <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] md:grid-cols-[3fr_7fr] md:grid-rows-1">

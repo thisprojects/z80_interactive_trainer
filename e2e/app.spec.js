@@ -433,6 +433,20 @@ test.describe('sandbox', () => {
   })
 })
 
+test.describe('spectrum display', () => {
+  test('paints the border and the screen memory', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('tab', { name: 'Sandbox' }).click()
+    await setCode(page, '  ORG 0x8000\n  LD A,2\n  OUT (0xFE),A\n  LD A,0x20\n  LD (0x5800),A\n  LD A,0xFF\n  LD (0x4001),A\n  HALT\n')
+    await run(page)
+    const canvas = page.getByRole('img', { name: 'Spectrum display, red border' })
+    await expect(canvas).toBeVisible()
+    // the border, the green paper of the first cell, and the black ink of the dots beside it
+    const colours = await canvas.evaluate((c) => [[2, 2], [26, 24], [34, 24]].map(([x, y]) => Array.from(c.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3))))
+    expect(colours).toEqual([[215, 0, 0], [0, 215, 0], [0, 0, 0]])
+  })
+})
+
 test.describe('sandbox scrolling', () => {
   // A long program makes the editor taller than its pane, so it has to scroll inside the pane.
   const longProgram = `        ORG 0x8000\n${'        NOP\n'.repeat(120)}        HALT\n`

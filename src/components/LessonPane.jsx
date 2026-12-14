@@ -12,10 +12,10 @@ function Inline({ text }) {
 function Block({ block }) {
   switch (block.type) {
     case 'text':
-      return <p className="text-sm text-slate-300"><Inline text={block.text} /></p>
+      return <p className="whitespace-pre-line text-sm text-slate-300"><Inline text={block.text} /></p>
     case 'tip':
       return (
-        <p className="rounded border-l-4 border-amber-500 bg-slate-800 px-3 py-2 text-sm text-slate-200">
+        <p className="whitespace-pre-line rounded border-l-4 border-amber-500 bg-slate-800 px-3 py-2 text-sm text-slate-200">
           <strong className="text-amber-300">Tip: </strong><Inline text={block.text} />
         </p>
       )

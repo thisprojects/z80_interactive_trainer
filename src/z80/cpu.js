@@ -10,6 +10,38 @@ const parity = (v) => {
   return (p & 1) === 0
 }
 
+// T-states (clock cycles) of the unprefixed instructions when a conditional one is NOT taken.
+// Taken branches add the extra cycles where they are executed. Prefixed opcodes are counted separately.
+const BASE_T = [
+  4, 10, 7, 6, 4, 4, 7, 4, 4, 11, 7, 6, 4, 4, 7, 4,
+  8, 10, 7, 6, 4, 4, 7, 4, 12, 11, 7, 6, 4, 4, 7, 4,
+  7, 10, 16, 6, 4, 4, 7, 4, 7, 11, 16, 6, 4, 4, 7, 4,
+  7, 10, 13, 6, 11, 11, 10, 4, 7, 11, 13, 6, 4, 4, 7, 4,
+]
+function baseTStates(op) {
+  if (op < 0x40) return BASE_T[op]
+  const z = op & 7
+  if (op < 0x80) return op !== 0x76 && (z === 6 || (op & 0x38) === 0x30) ? 7 : 4
+  if (op < 0xc0) return z === 6 ? 7 : 4
+  const y = (op >> 3) & 7
+  switch (z) {
+    case 0: return 5
+    case 1: return !(y & 1) || y === 1 ? 10 : y === 7 ? 6 : 4 // POP, RET, EXX, JP (HL), LD SP,HL
+    case 2: return 10
+    case 3: return [10, 0, 11, 11, 19, 4, 4, 4][y] // CB is counted in execCB
+    case 4: return 10
+    case 5: return !(y & 1) ? 11 : y === 1 ? 17 : 0 // PUSH, CALL nn; DD ED FD are counted by their own code
+    case 6: return 7
+    default: return 11 // RST
+  }
+}
+
+// DD / FD forms whose timing is not 19 T-states (DD CB is added once its last byte is known)
+const INDEXED_T = {
+  0x09: 15, 0x19: 15, 0x29: 15, 0x39: 15, 0x21: 14, 0x22: 20, 0x2a: 20, 0x23: 10, 0x2b: 10,
+  0x34: 23, 0x35: 23, 0xe1: 14, 0xe3: 23, 0xe5: 15, 0xe9: 8, 0xf9: 10, 0xcb: 0,
+}
+
 export class Z80Cpu {
   constructor({ memory, onOut = () => {}, onIn = () => 0, onRst = () => false, onRom = () => false, onCall = () => {} } = {}) {
     this.mem = memory || new Uint8Array(0x10000)
@@ -33,17 +65,29 @@ export class Z80Cpu {
     this.halted = false
     this.iff = false // maskable interrupts enabled? (off at reset, as on a real Z80)
     this.eiPending = false // EI takes effect after the instruction that follows it
+    this.im = 0 // interrupt mode, set by IM 0 / 1 / 2
+    this.i = 0 // high byte of the mode 2 vector table address
+    this.rr = 0 // the refresh register R
+    this.t = 0 // T-states since reset (memory contention is not modelled)
   }
 
-  // The 50 Hz frame interrupt (interrupt mode 1). It is accepted only when interrupts are enabled
-  // and EI is not still waiting for its following instruction; otherwise it is simply missed.
-  // It wakes a HALT, pushes the address of the next instruction and jumps to 0x0038 (the ROM's handler).
+  // The 50 Hz frame interrupt. It is accepted only when interrupts are enabled and EI is not still
+  // waiting for its following instruction; otherwise it is simply missed. It wakes a HALT and pushes
+  // the address of the next instruction. Modes 0 and 1 then jump to 0x0038 (on a Spectrum the bus reads
+  // 0xFF in mode 0, which is RST 0x38). Mode 2 reads the handler address from I * 256 + the bus byte,
+  // taken to be 0xFF here; a real program must not rely on that byte and fills a 257-byte table.
   interrupt() {
     if (!this.iff || this.eiPending) return false
     this.halted = false
     this.iff = false
     this.push(this.pc)
-    this.pc = 0x38
+    if (this.im === 2) {
+      this.pc = this.read16((this.i << 8) | 0xff)
+      this.t += 19
+    } else {
+      this.pc = 0x38
+      this.t += 13
+    }
     return true
   }
 
@@ -268,6 +312,7 @@ export class Z80Cpu {
     const reg = op & 7
     const bit = (op >> 3) & 7
     const group = op >> 6
+    this.t += reg !== 6 ? 8 : group === 1 ? 12 : 15
     const out = this.cbApply(group, bit, this.getR(reg))
     if (out !== null) this.setR(reg, out)
   }
@@ -287,16 +332,45 @@ export class Z80Cpu {
     return group === 2 ? v & ~(1 << bit) : v | (1 << bit)
   }
 
+  // S and Z from the value, H and N cleared, P/V as given; Carry is left alone.
+  resultFlags(value, pv) {
+    this.szFlags(value)
+    this.setFlag(FLAG.H, false)
+    this.setFlag(FLAG.N, false)
+    this.setFlag(FLAG.PV, pv)
+  }
+
   execED() {
     const op = this.fetch()
     switch (op) {
+      case 0x47: this.i = this.a; this.t += 9; return // LD I,A
+      case 0x4f: this.rr = this.a; this.t += 9; return // LD R,A
+      case 0x57: case 0x5f: { // LD A,I / LD A,R: P/V shows whether interrupts are on
+        this.a = op === 0x57 ? this.i : this.rr
+        this.resultFlags(this.a, this.iff)
+        this.t += 9
+        return
+      }
+      case 0x45: case 0x4d: this.pc = this.pop(); this.t += 14; return // RETN, RETI
+      case 0x67: case 0x6f: { // RRD, RLD: rotate 4-bit digits between A and (HL)
+        const m = this.mem[this.hl]
+        const a = this.a
+        this.mem[this.hl] = op === 0x6f ? ((m << 4) | (a & 0x0f)) & 0xff : ((a << 4) | (m >> 4)) & 0xff
+        this.a = (a & 0xf0) | (op === 0x6f ? m >> 4 : m & 0x0f)
+        this.resultFlags(this.a, parity(this.a))
+        this.t += 18
+        return
+      }
       case 0x44: { // NEG
+        this.t += 8
         const a = this.a
         this.a = 0
         this.a = this.sub8(a, 0)
         break
       }
-      case 0x46: case 0x56: return // IM 0, IM 1: both take the 0x0038 interrupt here
+      case 0x46: this.im = 0; this.t += 8; return
+      case 0x56: this.im = 1; this.t += 8; return
+      case 0x5e: this.im = 2; this.t += 8; return
       case 0xa0: case 0xa8: case 0xb0: case 0xb8: { // LDI LDD LDIR LDDR
         const step = op & 8 ? -1 : 1
         this.mem[this.de] = this.mem[this.hl]
@@ -306,7 +380,11 @@ export class Z80Cpu {
         this.setFlag(FLAG.H, false)
         this.setFlag(FLAG.N, false)
         this.setFlag(FLAG.PV, this.bc !== 0)
-        if (op & 0x10 && this.bc !== 0) this.pc = (this.pc - 2) & 0xffff
+        this.t += 16
+        if (op & 0x10 && this.bc !== 0) {
+          this.pc = (this.pc - 2) & 0xffff
+          this.t += 5
+        }
         break
       }
       case 0xa1: case 0xa9: case 0xb1: case 0xb9: { // CPI CPD CPIR CPDR
@@ -319,10 +397,22 @@ export class Z80Cpu {
         this.hl = this.hl + step
         this.bc = this.bc - 1
         this.setFlag(FLAG.PV, this.bc !== 0)
-        if (op & 0x10 && this.bc !== 0 && res !== 0) this.pc = (this.pc - 2) & 0xffff
+        this.t += 16
+        if (op & 0x10 && this.bc !== 0 && res !== 0) {
+          this.pc = (this.pc - 2) & 0xffff
+          this.t += 5
+        }
         break
       }
       default:
+        if ((op & 0xc7) === 0x40 && op !== 0x70) { // IN r,(C)
+          const v = this.onIn(this.bc) & 0xff
+          this.r[(op >> 3) & 7] = v
+          this.resultFlags(v, parity(v))
+          this.t += 12
+          return
+        }
+        this.t += (op & 0xc7) === 0x42 ? 15 : (op & 0xc7) === 0x43 ? 20 : 12
         if ((op & 0xcf) === 0x42) this.sbc16(this.getRR((op >> 4) & 3), this.flag(FLAG.C) ? 1 : 0)
         else if ((op & 0xcf) === 0x4a) this.adc16(this.getRR((op >> 4) & 3), this.flag(FLAG.C) ? 1 : 0)
         else if ((op & 0xcf) === 0x43) this.write16(this.fetch16(), this.getRR((op >> 4) & 3))
@@ -340,6 +430,7 @@ export class Z80Cpu {
     const x = op >> 6
     const y = (op >> 3) & 7
     const z = op & 7
+    this.t += INDEXED_T[op] ?? 19 // 19: LD r,(IX+d), LD (IX+d),r and the ALU group
     switch (op) {
       case 0x21: this[reg] = this.fetch16(); return
       case 0x22: this.write16(this.fetch16(), this[reg]); return
@@ -368,6 +459,7 @@ export class Z80Cpu {
         const a = at()
         const sub = this.fetch()
         if ((sub & 7) !== 6) break
+        this.t += sub >> 6 === 1 ? 20 : 23
         const out = this.cbApply(sub >> 6, (sub >> 3) & 7, this.mem[a])
         if (out !== null) this.mem[a] = out
         return
@@ -397,6 +489,7 @@ export class Z80Cpu {
     const y = (op >> 3) & 7
     const z = op & 7
     const p = y >> 1
+    this.t += baseTStates(op)
 
     if (x === 1) {
       if (op === 0x76) this.halted = true
@@ -427,12 +520,19 @@ export class Z80Cpu {
         if (y === 2) { // DJNZ
           const d = (this.fetch() << 24) >> 24
           this.r[0] = (this.r[0] - 1) & 0xff
-          if (this.r[0] !== 0) this.pc = (this.pc + d) & 0xffff
+          if (this.r[0] !== 0) {
+            this.pc = (this.pc + d) & 0xffff
+            this.t += 5
+          }
           return
         }
         if (y === 3 || y >= 4) { // JR / JR cc
           const d = (this.fetch() << 24) >> 24
-          if (y === 3 || this.condition(y - 4)) this.pc = (this.pc + d) & 0xffff
+          if (y === 3) this.pc = (this.pc + d) & 0xffff
+          else if (this.condition(y - 4)) {
+            this.pc = (this.pc + d) & 0xffff
+            this.t += 5
+          }
           return
         }
         break
@@ -497,7 +597,10 @@ export class Z80Cpu {
   execX3(op, y, z, p, start) {
     switch (z) {
       case 0:
-        if (this.condition(y)) this.pc = this.pop()
+        if (this.condition(y)) {
+          this.pc = this.pop()
+          this.t += 6
+        }
         return
       case 1:
         if (!(y & 1)) {
@@ -520,7 +623,7 @@ export class Z80Cpu {
           case 0: this.pc = this.fetch16(); return // JP nn
           case 1: this.execCB(); return
           case 2: this.onOut(this.fetch(), this.a); return // OUT (n),A
-          case 3: this.a = this.onIn(this.fetch()) & 0xff; return // IN A,(n)
+          case 3: this.a = this.onIn((this.a << 8) | this.fetch()) & 0xff; return // IN A,(n): A is the top half of the port
           case 4: { // EX (SP),HL
             const t = this.read16(this.sp)
             this.write16(this.sp, this.hl)
@@ -540,7 +643,9 @@ export class Z80Cpu {
         break
       case 4: {
         const nn = this.fetch16()
-        if (this.condition(y) && !this.onRom(nn, this)) {
+        const taken = this.condition(y)
+        if (taken) this.t += 7
+        if (taken && !this.onRom(nn, this)) {
           this.push(this.pc)
           this.pc = nn
           this.onCall(nn)

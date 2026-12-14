@@ -7,7 +7,7 @@ export default [
     module: 'Printing to the screen',
     intro: 'The Z80 has no print command, but the ZX Spectrum has printing routines built in.',
     content: [
-      { type: 'text', text: 'The routines live in the ROM, the built-in program that comes with the machine. A routine is a piece of code you can run from your own program, which then carries on where it left off. `CALL` followed by an address runs the routine there; you will write routines of your own later. `RST` ("restart") is a one-byte call to a fixed address, and `RST 0x10` calls the ROM routine that prints the character whose code is in A.' },
+      { type: 'text', text: 'The routines live in the ROM, the built-in program that comes with the machine. A routine is a piece of code you can run from your own program, which then carries on where it left off.\n`CALL` followed by an address runs the routine there. You will write routines of your own later. `RST` ("restart") is a one-byte call to a fixed address, and `RST 0x10` calls the ROM routine that prints the character whose code is in A.' },
       { type: 'text', text: 'Before anything can be printed, the ROM needs to know where to print. Load A with 2 (the main screen) and `CALL 0x1601`, the ROM routine that opens a channel. Do this once, at the start of every program that prints.' },
       { type: 'tip', text: 'Opening the channel is a ROM routine too, and it uses the registers. Of A, B, C, D, E, H and L only B keeps its value, so open the channel before you load your own values.' },
       { type: 'compare', high: 'print("H")', z80: "LD A,'H'\nRST 0x10" },
@@ -15,7 +15,7 @@ export default [
         type: 'code',
         code: `        ORG 0x8000
         LD A,2
-        CALL 0x1601     ; open the main screen channel (once, at the start)
+        CALL 0x1601     ; open the main screen (once)
         LD A,'H'
         RST 0x10        ; prints H
         LD A,'i'

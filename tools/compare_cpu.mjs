@@ -15,7 +15,7 @@ for (const c of cases) {
   mem.set(Array.from({ length: 16 }, (_, i) => i), ptr)
   if ('mem' in c.init) mem[ptr] = c.init.mem
   if ('mem_at' in c.init) mem[c.init.mem_at[0]] = c.init.mem_at[1]
-  const cpu = new Z80Cpu({ memory: mem })
+  const cpu = new Z80Cpu({ memory: mem, onIn: () => c.init.port ?? 0xff })
   cpu.sp = c.init.sp ?? 0xf000
   cpu.pc = org
   const names = { b: 0, c: 1, d: 2, e: 3, h: 4, l: 5, a: 7 }
@@ -27,7 +27,11 @@ for (const c of cases) {
     else if (k.startsWith('alt_') && k.slice(4) in names) cpu.alt.r[names[k.slice(4)]] = v
   }
   let steps = 0
-  while (!cpu.halted && steps++ < 1000) cpu.step()
+  let ticks = null // T-states up to the closing HALT
+  while (!cpu.halted && steps++ < 1000) {
+    if (mem[cpu.pc] === 0x76) ticks = cpu.t
+    cpu.step()
+  }
   const got = { a: cpu.a, f: cpu.f, b: cpu.r[0], c: cpu.r[1], d: cpu.r[2], e: cpu.r[3], h: cpu.r[4], l: cpu.r[5], sp: cpu.sp, pc: cpu.pc, ix: cpu.ix, iy: cpu.iy,
     alt_a: cpu.alt.r[7], alt_f: cpu.alt.f, alt_b: cpu.alt.r[0], alt_c: cpu.alt.r[1], alt_d: cpu.alt.r[2], alt_e: cpu.alt.r[3], alt_h: cpu.alt.r[4], alt_l: cpu.alt.r[5] }
   const bad = []
@@ -39,6 +43,7 @@ for (const c of cases) {
   for (let i = 0; i < c.expect.mem.length; i++) {
     if (seen[i] !== c.expect.mem[i]) { bad.push(`mem[${i}]: got ${hex(seen[i])} want ${hex(c.expect.mem[i])}`); break }
   }
+  if (c.ticks !== undefined && ticks !== c.ticks) bad.push(`T-states: got ${ticks} want ${c.ticks}`)
   if (bad.length) {
     failures++
     const key = c.name.split(' ').slice(0, 2).join(' ')

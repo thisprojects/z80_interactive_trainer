@@ -1,63 +1,23 @@
 import { Z80Cpu } from './cpu.js'
+import { keyTimeline, keysDownAt, readHalfRows, keyCode } from './keyboard.js'
+import { TextScreen } from './textScreen.js'
+import { ROM, ROUTINES, ROUTINE_LIST, PIXELS, ATTRIBUTES, DEFAULT_ATTRIBUTE, BORDCR } from './rom.js'
 
-// Stand-ins for the ZX Spectrum ROM routines the course uses, each trapped here instead of running
-// ROM code (there is no ROM). All are real, and are the ones the reference book uses:
-//  - CALL 0x1601 (CHAN-OPEN) opens the channel numbered in A. Channel 2 is the main screen. Of the main
-//    registers only B comes through it unchanged.
-//  - RST 0x10 (PRINT-A-1) prints the character whose code is in A. Code 13 is a newline.
-//  - CALL 0x2D2B (STACK-BC) puts the number in BC on the ROM's calculator stack, then
-//    CALL 0x2DE3 (PRINT-FP) prints the number on top of that stack as decimal digits.
-export const ROM = { PRINT_A: 0x10, CHAN_OPEN: 0x1601, STACK_BC: 0x2d2b, PRINT_FP: 0x2de3 }
+export { ROM }
+export const FRAMES_VAR = 0x5c78 // the ROM's three-byte frame counter
 export const DEFAULT_MAX_STEPS = 200000
 // A program is started the way BASIC's USR starts one: a RET with nothing of its own on the stack
 // returns to the caller, which ends the run. The 48K ROM's return address there is STACK-BC (0x2D2B).
 export const STACK_TOP = 0xf000
 const ROM_END = 0x4000
-// The frame interrupt. A real Spectrum raises one every 20 ms; here it comes every FRAME_STEPS
-// instructions, so a run is repeatable. Interrupts are off until the program executes EI.
-export const FRAME_STEPS = 1000
+// The frame interrupt. A 48K Spectrum raises one every 69,888 T-states (about 20 ms). Memory
+// contention is not modelled. Interrupts are off until the program executes EI.
+export const FRAME_TSTATES = 69888
+export const HALT_STEPS = 1000 // what a sleeping HALT counts towards the step limit, so a HALT loop still ends
 export const MAX_OUTPUT = 20000 // characters kept; a runaway print loop cannot flood the page
 export const TRUNCATED_MARK = '\n[output truncated]'
 
 const REG_NAMES = ['B', 'C', 'D', 'E', 'H', 'L', null, 'A']
-
-// The real print routines do not preserve registers. These leave what the 48K ROM leaves behind
-// (measured by running it), so a program that relies on a lost value fails here as it would there.
-// BC, DE, HL and HL' survive RST 0x10; A, the flags, BC', DE' and AF' do not.
-function clobberShadows(cpu, newline) {
-  const [b, c, d, e] = newline ? [0x17, 0x21, 0x00, 0x00] : [0x18, 0x20, 0x00, 0x38]
-  cpu.alt.r.set([b, c, d, e])
-  if (!newline) {
-    cpu.alt.r[7] = 0x00
-    cpu.alt.f = 0x44
-  }
-}
-
-function clobberAfterPrint(cpu, newline) {
-  cpu.a = newline ? 0x00 : 0x38
-  cpu.f = 0x5c
-  clobberShadows(cpu, newline)
-}
-
-// Opening the screen channel loses A, the flags, C, DE and HL. B, IX, IY and the shadow set survive.
-function clobberAfterOpen(cpu) {
-  cpu.a = 0x00
-  cpu.f = 0x44
-  cpu.bc = (cpu.bc & 0xff00) | 0x53
-  cpu.de = 0x0012
-  cpu.hl = 0x5c91
-}
-
-// Printing a number loses A, BC, DE, HL and the flags as well. Zero takes a different path in the ROM.
-function clobberAfterNumber(cpu, value) {
-  cpu.a = value === 0 ? 0x38 : 0x00
-  cpu.f = value === 0 ? 0x5c : 0x54
-  cpu.bc = value === 0 ? 0x005c : 0x0000
-  cpu.de = value === 0 ? 0x5cce : 0x5c30
-  // HL stops after the last digit that is not 0 (the ROM drops trailing zeros and adds them back as it prints)
-  cpu.hl = value === 0 ? 0x5cc9 : 0x5ca1 + String(value).replace(/0+$/, '').length
-  clobberShadows(cpu, false)
-}
 
 // The byte that fills free memory when a task is tested.
 export const LEFTOVER = 0xa9
@@ -71,19 +31,28 @@ export class Machine {
     this.printedUnopened = false // something was printed before that
     this.callCounts = new Map() // CALL target address -> times called
     this.memory = new Uint8Array(0x10000)
+    this.memory[BORDCR] = DEFAULT_ATTRIBUTE
+    this.screen = new TextScreen()
+    this.clearScreen()
+    this.channel = 2 // the stream printing goes to once a channel is opened
+    this.positioned = false // CL-SET has been used, so the text is not simply top to bottom
+    this.border = 7
+    this.speaker = 0
+    this.speakerChanges = 0
+    this.beeps = [] // [pitch (HL), duration (DE)] for each BEEPER call
+    this.keys = keyTimeline()
+    this.lastKey = null
     // Stands in for the ROM's interrupt handler at 0x0038, which scans the keyboard and ends with EI / RET.
     this.memory.set([0xfb, 0xc9], 0x38)
     // the return address a program finds if it ends with RET (see STACK_TOP)
     this.memory.set([ROM.STACK_BC & 0xff, ROM.STACK_BC >> 8], STACK_TOP)
     this.segments = [] // where the loaded program is
     this.frames = 0 // frame interrupts raised so far in this run
-    this.sinceFrame = 0
+    this.nextFrame = FRAME_TSTATES
     this.cpu = new Z80Cpu({
       memory: this.memory,
       onOut: (port, value) => this.handleOut(port, value),
-      onIn: (port) => {
-        throw new Error(`IN from port ${port} is not supported (the console is output-only)`)
-      },
+      onIn: (port) => this.handleIn(port),
       onCall: (target) => this.callCounts.set(target, (this.callCounts.get(target) ?? 0) + 1),
       onRst: (target, cpu) => target === ROM.PRINT_A && this.romCall(target, cpu),
       onRom: (target, cpu) => this.romCall(target, cpu),
@@ -93,12 +62,77 @@ export class Machine {
   // Text is shown even if the channel was never opened, so the learner can see it, but the run is
   // marked: on a Spectrum it need not reach the main screen.
   print(text) {
+    if (this.channel === 1) throw new Error('Channel 1 (the lower screen) is open, and printing there is not emulated: open channel 2 again first')
     if (!this.screenOpen) this.printedUnopened = true
     if (this.truncated) return
+    this.screen.write(text)
     if (this.output.length + text.length > MAX_OUTPUT) {
       this.output = this.output.slice(0, MAX_OUTPUT) + TRUNCATED_MARK
       this.truncated = true
     } else this.output += text
+  }
+
+  clearScreen() {
+    this.memory.fill(0, PIXELS, ATTRIBUTES)
+    this.memory.fill(DEFAULT_ATTRIBUTE, ATTRIBUTES, ATTRIBUTES + 768)
+    this.screen.clear()
+    this.output = ''
+    this.truncated = false
+  }
+
+  moveCursor(row, col) {
+    this.screen.moveTo(row, col)
+    this.positioned = true
+  }
+
+  // The text screen as rows of text, without trailing blanks.
+  screenRows() {
+    return this.screen.visibleRows()
+  }
+
+  // The picture, or null when the program has not touched screen memory or the border.
+  display() {
+    const pixels = this.memory.slice(PIXELS, ATTRIBUTES)
+    const attributes = this.memory.slice(ATTRIBUTES, ATTRIBUTES + 768)
+    if (this.border === 7 && pixels.every((b) => b === 0) && attributes.every((b) => b === DEFAULT_ATTRIBUTE)) return null
+    return { pixels, attributes, border: this.border }
+  }
+
+  // The text to show: what was printed, or the character screen once CL-SET has moved about on it.
+  shownText() {
+    return this.positioned ? this.screenRows().join('\n') : this.output
+  }
+
+  setKeys(keys) {
+    this.keys = keyTimeline(keys)
+  }
+
+  handleIn(port) {
+    if ((port & 0xff) !== 0xfe) throw new Error(`IN from port ${port & 0xff} is not emulated (the keyboard is port 0xFE)`)
+    return readHalfRows(port >> 8, keysDownAt(this.keys, this.frames))
+  }
+
+  // WAIT-KEY returns a newly pressed key. Sleeps through the key timeline until there is one.
+  waitKey() {
+    const later = this.keys.filter((k) => k.frame > this.frames).map((k) => k.frame)
+    for (const frame of [this.frames, ...later]) {
+      const found = keyCode(keysDownAt(this.keys, frame))
+      if (found === null) this.lastKey = null
+      else if (found !== this.lastKey) {
+        this.cpu.t += (frame - this.frames) * FRAME_TSTATES
+        this.nextFrame += (frame - this.frames) * FRAME_TSTATES
+        this.frames = frame
+        this.lastKey = found
+        return found
+      }
+    }
+    throw new Error('CALL 0x15D4 is waiting for a key press, but no new key is held down. In the Sandbox, type the keys to hold before you run')
+  }
+
+  // Time passes with interrupts off: any frames due meanwhile are missed.
+  skipFrames(tstates) {
+    this.cpu.t += tstates
+    while (this.cpu.t >= this.nextFrame) this.nextFrame += FRAME_TSTATES
   }
 
   // RST 0x10. The real routine also handles colour and cursor control codes; here code 13 is a newline,
@@ -111,31 +145,9 @@ export class Machine {
 
   // A CALL to a ROM address. Returns true when the routine is emulated (so no real call is made).
   romCall(target, cpu) {
-    if (target === ROM.PRINT_A) {
-      const newline = cpu.a === 13
-      this.printSpectrumChar(cpu.a)
-      clobberAfterPrint(cpu, newline)
-      return true
-    }
-    if (target === ROM.CHAN_OPEN) {
-      if (cpu.a !== 2) throw new Error('CALL 0x1601 only supports channel 2 (the main screen): load A with 2 first')
-      this.screenOpen = true
-      clobberAfterOpen(cpu)
-      return true
-    }
-    if (target === ROM.STACK_BC) {
-      this.stacked = cpu.bc
-      return true
-    }
-    if (target === ROM.PRINT_FP) {
-      if (this.stacked === undefined) throw new Error('CALL 0x2DE3 prints the number on the ROM calculator stack: call 0x2D2B with the number in BC first')
-      const digits = String(this.stacked)
-      this.print(digits)
-      clobberAfterNumber(cpu, this.stacked)
-      this.stacked = undefined
-      return true
-    }
-    return false
+    const routine = ROUTINES[target]
+    routine?.(this, cpu)
+    return routine !== undefined
   }
 
   // The program counter has reached the ROM by something other than a CALL or RST 0x10 (those are
@@ -144,19 +156,31 @@ export class Machine {
     const cpu = this.cpu
     const at = cpu.pc
     if (this.romCall(at, cpu)) cpu.pc = cpu.pop() // JP to a routine: its RET uses the caller's address
-    else if (at === 0x38 || at === 0x39) cpu.step()
+    else if (at === 0x38 || at === 0x39) {
+      if (at === 0x38) { // the handler counts the frame
+        for (let i = 0; i < 3; i++) {
+          this.memory[FRAMES_VAR + i]++
+          if (this.memory[FRAMES_VAR + i] !== 0) break
+        }
+      }
+      cpu.step()
+    }
     else if (at === 0) {
       throw new Error('The program reached address 0x0000, which restarts a Spectrum. Check for a missing HALT (after EI, end with DI then HALT), or a jump or RET to a wrong address')
     } else {
       const hex = '0x' + at.toString(16).toUpperCase().padStart(4, '0')
-      throw new Error(`The program reached ${hex} in the Spectrum ROM, which is not emulated here. The ROM routines available are 0x0010 (RST 0x10), 0x1601, 0x2D2B and 0x2DE3`)
+      throw new Error(`The program reached ${hex} in the Spectrum ROM, which is not emulated here. The ROM routines available are ${ROUTINE_LIST}`)
     }
   }
 
-  // Port 0xFE is the Spectrum's border colour and speaker port. It has no effect here, but it is a real port.
+  // Port 0xFE: bits 0 to 2 are the border colour and bit 4 drives the speaker.
   // Nothing else is emulated, so other ports stop the program rather than being silently ignored.
-  handleOut(port) {
+  handleOut(port, value) {
     if ((port & 0xff) !== 0xfe) throw new Error(`OUT to port ${port} is not emulated (print with RST 0x10, as on the ZX Spectrum)`)
+    this.border = value & 7
+    const speaker = (value >> 4) & 1
+    if (speaker !== this.speaker) this.speakerChanges++
+    this.speaker = speaker
   }
 
   load(program) {
@@ -211,8 +235,8 @@ export class Machine {
     while (steps < maxSteps) {
       if (cpu.halted) {
         if (!cpu.iff) break
-        steps += FRAME_STEPS - this.sinceFrame // the CPU sleeps, so skip ahead to the next frame
-        this.sinceFrame = FRAME_STEPS
+        steps += HALT_STEPS
+        cpu.t = Math.max(cpu.t, this.nextFrame) // the CPU sleeps, so skip ahead to the next frame
       } else {
         if (cpu.pc < ROM_END && outsideProgram(cpu.pc)) {
           if (cpu.pc === ROM.STACK_BC && cpu.sp === STACK_TOP + 2) {
@@ -222,10 +246,9 @@ export class Machine {
           this.romStep()
         } else cpu.step()
         steps++
-        this.sinceFrame++
       }
-      if (this.sinceFrame >= FRAME_STEPS) {
-        this.sinceFrame = 0
+      if (cpu.t >= this.nextFrame) {
+        this.nextFrame += FRAME_TSTATES
         this.frames++
         cpu.interrupt()
       }

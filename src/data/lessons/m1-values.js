@@ -5,6 +5,7 @@ export default [
     id: 'registers-and-ld',
     title: 'Registers and LD',
     module: 'Values and registers',
+    intro: 'Registers hold the numbers a program works with. `LD` puts a value into one.',
     content: [
       { type: 'text', text: 'In a high-level language you make a variable and give it a value. The Z80 does the same job with a few tiny, very fast storage boxes called registers, each with a fixed name. The 8-bit ones are `A B C D E H L`, and each holds a whole number from 0 to 255.' },
       { type: 'compare', high: 'b = 7', z80: 'LD B,7' },
@@ -17,7 +18,7 @@ export default [
         HALT            ; stop the processor`,
         caption: 'Anything after a `;` is a comment for humans. Every program starts with `ORG 0x8000` and ends with `HALT`.',
       },
-      { type: 'tip', text: 'The processor runs one instruction after another from the top. Without `HALT` it would carry on into whatever bytes come next.' },
+      { type: 'tip', text: 'The processor runs one instruction after another from the top. Without `HALT` it would carry on into whatever happens to be next in memory.' },
       { type: 'tip', text: 'Programs in this trainer finish with `HALT`. On a real Spectrum you would finish with `RET` instead, to get back to BASIC. The trainer accepts that too, and you will meet `RET` with subroutines.' },
     ],
     task: ['Make register A hold 42 and register D hold 9 when the program ends.'],
@@ -67,6 +68,43 @@ export default [
     ],
   },
   {
+    id: 'bits-and-bytes',
+    title: 'Bits and bytes: why 0 to 255?',
+    module: 'Values and registers',
+    intro: 'Registers hold whole numbers from 0 to 255. This lesson shows where that limit comes from.',
+    content: [
+      { type: 'text', text: 'Computers store everything in binary, a counting system with only two digits, 0 and 1. One binary digit is called a bit. A group of 8 bits is called a byte, and each 8-bit register on the Z80 holds exactly one byte.' },
+      { type: 'text', text: 'Each bit in a byte is worth a different amount, doubling as you move left. A number is the total of the bits that are 1.' },
+      {
+        type: 'table',
+        head: ['Bit', '7', '6', '5', '4', '3', '2', '1', '0'],
+        rows: [['Worth', '128', '64', '32', '16', '8', '4', '2', '1'], ['Example', '0', '0', '0', '0', '0', '1', '0', '1']],
+      },
+      { type: 'text', text: 'In the example, only the bits worth 4 and 1 are on, so the byte means 4 + 1 = 5. In a program, `%` marks a binary number, so `%00000101` is 5.\nWith every bit off you get 0. With every bit on you get 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1, which is 255. Each bit is on or off, so 8 bits make 2 x 2 x 2 x 2 x 2 x 2 x 2 x 2 = 256 patterns: one for each number from 0 to 255.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,%00000101  ; bits worth 4 and 1 are on: 5
+        LD B,%11111111  ; every bit on: 255
+        LD C,%00000000  ; every bit off: 0
+        HALT`,
+      },
+      { type: 'tip', text: 'One register is 8 bits wide, so it cannot hold more than 255. Pairs of registers hold bigger numbers, as you will see later.' },
+    ],
+    task: ['Put the largest number a byte can hold in register A.', 'Put the smallest number a byte can hold in register B.', 'Put the decimal equivalent of the byte 00010000 in register C.'],
+    starterCode: START,
+    hints: hints(
+      ['The largest byte has every bit on, and the smallest has every bit off.', 'For C, only one bit is on in 00010000. Use the table to see what that bit is worth.'],
+      'A is 255, B is 0 and C is 16.',
+      `        ORG 0x8000
+        LD A,255        ; every bit on
+        LD B,0          ; every bit off
+        LD C,%00010000  ; only the bit worth 16 is on
+        HALT`,
+    ),
+    tests: [{ name: 'A = 255, B = 0, C = 16', expect: { registers: { A: 255, B: 0, C: 16 } } }],
+  },
+  {
     id: 'number-forms',
     title: 'Ways to write a number',
     module: 'Values and registers',
@@ -83,7 +121,7 @@ export default [
           ['Character', 'one character in single quotes', "'A'"],
         ],
       },
-      { type: 'text', text: 'The mark is what tells the assembler which kind of number it is reading. Without it, `41` means decimal 41, not hex, and `10` is ten, not two. So `0x41` and `$41` are hex, `%101` is binary, and `101` on its own is one hundred and one. Pick one style and stick with it; this course mostly uses `0x` for hex and `%` for binary.' },
+      { type: 'text', text: 'The mark is what tells the assembler which kind of number it is reading. Without it, `41` means decimal 41, not hex, and `10` is ten, not two. So `0x41` and `$41` are hex, `%101` is binary, and `101` on its own is one hundred and one.\nPick one style and stick with it. This course mostly uses `0x` for hex and `%` for binary.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -108,42 +146,5 @@ export default [
         HALT`,
     ),
     tests: [{ name: 'A = 0x7F, B = %10101010, C = "Q"', expect: { registers: { A: 0x7f, B: 0xaa, C: 0x51 } } }],
-  },
-  {
-    id: 'bits-and-bytes',
-    title: 'Bits and bytes: why 0 to 255?',
-    module: 'Values and registers',
-    intro: 'Registers hold whole numbers from 0 to 255. This lesson shows where that limit comes from.',
-    content: [
-      { type: 'text', text: 'Computers store everything in binary, a counting system with only two digits, 0 and 1. One binary digit is called a bit. A group of 8 bits is called a byte, and each 8-bit register on the Z80 holds exactly one byte.' },
-      { type: 'text', text: 'Each bit in a byte is worth a different amount, doubling as you move left. A number is the total of the bits that are 1.' },
-      {
-        type: 'table',
-        head: ['Bit', '7', '6', '5', '4', '3', '2', '1', '0'],
-        rows: [['Worth', '128', '64', '32', '16', '8', '4', '2', '1'], ['Example', '0', '0', '0', '0', '0', '1', '0', '1']],
-      },
-      { type: 'text', text: 'In the example, only the bits worth 4 and 1 are on, so the byte means 4 + 1 = 5. With every bit off you get 0. With every bit on you get 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255. Each of the 8 bits can be on or off, so there are 2 x 2 x 2 x 2 x 2 x 2 x 2 x 2 = 256 patterns, and they give the numbers 0 to 255.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,%00000101  ; bits worth 4 and 1 are on: 5
-        LD B,%11111111  ; every bit on: 255
-        LD C,%00000000  ; every bit off: 0
-        HALT`,
-      },
-      { type: 'tip', text: 'A single register such as A or B is 8 bits wide, so it can never hold 256 or more. Registers can also be joined in pairs (BC, DE and HL) to make 16-bit registers, which hold much bigger numbers. You will meet them later.' },
-    ],
-    task: ['Put the largest number a byte can hold in register A.', 'Put the smallest number a byte can hold in register B.', 'Put the decimal equivalent of the byte 00010000 in register C.'],
-    starterCode: START,
-    hints: hints(
-      ['The largest byte has every bit on, and the smallest has every bit off.', 'For C, only one bit is on in 00010000. Use the table to see what that bit is worth.'],
-      'A is 255, B is 0 and C is 16.',
-      `        ORG 0x8000
-        LD A,255        ; every bit on
-        LD B,0          ; every bit off
-        LD C,%00010000  ; only the bit worth 16 is on
-        HALT`,
-    ),
-    tests: [{ name: 'A = 255, B = 0, C = 16', expect: { registers: { A: 255, B: 0, C: 16 } } }],
   },
 ]
