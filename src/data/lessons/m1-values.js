@@ -80,7 +80,8 @@ export default [
         head: ['Bit', '7', '6', '5', '4', '3', '2', '1', '0'],
         rows: [['Worth', '128', '64', '32', '16', '8', '4', '2', '1'], ['Example', '0', '0', '0', '0', '0', '1', '0', '1']],
       },
-      { type: 'text', text: 'In the example, only the bits worth 4 and 1 are on, so the byte means 4 + 1 = 5. In a program, `%` marks a binary number, so `%00000101` is 5.\nWith every bit off you get 0. With every bit on you get 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1, which is 255. Each bit is on or off, so 8 bits make 2 x 2 x 2 x 2 x 2 x 2 x 2 x 2 = 256 patterns: one for each number from 0 to 255.' },
+      { type: 'text', text: 'Only the bits worth 4 and 1 are on, so the byte means 4 + 1 = 5. In a program, `%` marks a binary number, so `%00000101` is 5.\nAll bits off gives 0. All bits on gives 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255.' },
+      { type: 'text', text: 'Each bit is on or off, so 8 bits make 2 x 2 x 2 x 2 x 2 x 2 x 2 x 2 = 256 patterns. In power notation this is `2^8` ("2 to the power of 8"). One pattern is 0, so the numbers run from 0 to 255.' },
       {
         type: 'code',
         code: `        ORG 0x8000
