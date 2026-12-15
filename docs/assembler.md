@@ -58,7 +58,7 @@ Rules worth knowing:
 | Load | `LD r,r'` `LD r,n` `LD r,(HL)` `LD (HL),r` `LD (HL),n` `LD rr,nn` `LD SP,HL` `LD A,(BC)` `LD A,(DE)` `LD (BC),A` `LD (DE),A` `LD A,(nn)` `LD (nn),A` `LD HL,(nn)` `LD (nn),HL` `LD (nn),BC/DE/SP` `LD BC/DE/SP,(nn)` |
 | Stack | `PUSH` / `POP` with `BC DE HL AF` |
 | Exchange | `EX DE,HL` `EX AF,AF'` `EXX` `EX (SP),HL` `EX (SP),IX` `EX (SP),IY` |
-| 8-bit arithmetic and logic | `ADD ADC SUB SBC AND XOR OR CP` with `r`, `n` or `(HL)`; `ADD A,x` and the short form `SUB x` both work |
+| 8-bit arithmetic and logic | `ADD ADC SUB SBC AND XOR OR CP` with `r`, `n` or `(HL)`; `ADD`, `ADC` and `SBC` need `A,` (`ADD A,5`); `SUB`, `AND`, `XOR`, `OR` and `CP` take one operand (`SUB 5`) and reject `SUB A,5`, as pasmo does |
 | 16-bit arithmetic | `ADD HL,rr` `ADC HL,rr` `SBC HL,rr` `INC rr` `DEC rr` (`rr` = `BC DE HL SP`) |
 | Increment | `INC r` `DEC r` including `(HL)` |
 | Accumulator | `RLCA RRCA RLA RRA CPL NEG SCF CCF DAA` |

@@ -333,10 +333,19 @@ function encode(ins, ctx) {
   }
 
   if (mn in ALU_OPS) {
-    // allow "ADD A,x" and the short form "SUB x"
+    // As in pasmo: ADD, ADC and SBC always name their destination ("ADD A,x"), because they also have
+    // 16-bit forms. SUB, AND, XOR, OR and CP take the one operand only ("SUB x", never "SUB A,x").
+    const NAME = mn.toUpperCase()
     let [dst, src] = ops
-    if (ops.length === 1) { src = dst; dst = null }
-    else if (ops.length !== 2) need(2)
+    if (mn === 'add' || mn === 'adc' || mn === 'sbc') {
+      if (ops.length === 1) fail(`${NAME} needs a destination: write "${NAME} A,x", not "${NAME} x"`)
+      need(2)
+    } else {
+      if (ops.length === 2) fail(`${NAME} takes one operand: write "${NAME} x", not "${NAME} A,x"`)
+      need(1)
+      src = dst
+      dst = null
+    }
     if (mn === 'add' && dst?.kind === 'r16' && dst.name === 'hl') {
       if (src.kind !== 'r16') bad()
       return [0x09 | (src.n << 4)]

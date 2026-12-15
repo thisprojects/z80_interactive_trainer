@@ -82,6 +82,16 @@ describe('instruction encoding', () => {
     expect(bytes(src)).toEqual(expected)
   })
 
+  // pasmo rejects all of these, so the trainer must too
+  it.each(['ADD 5', 'ADD B', 'ADD (HL)', 'ADC 5', 'ADC B', 'SBC B', 'SBC (HL)', 'ADD (IX+1)'])(
+    'rejects "%s": ADD, ADC and SBC need "A,"',
+    (src) => expect(() => bytes(src)).toThrow(/needs a destination/),
+  )
+  it.each(['SUB A,5', 'AND A,5', 'CP A,5', 'OR A,B', 'XOR A,B'])(
+    'rejects "%s": SUB, AND, XOR, OR and CP take one operand',
+    (src) => expect(() => bytes(src)).toThrow(/takes one operand/),
+  )
+
   it('encodes relative jumps', () => {
     expect(bytes('top: NOP\n JR top')).toEqual([0x00, 0x18, 0xfd])
     expect(bytes('top: NOP\n JR NZ,top')).toEqual([0x00, 0x20, 0xfd])
