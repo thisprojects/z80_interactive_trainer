@@ -7,7 +7,7 @@ export default [
     module: 'Printing to the screen',
     intro: 'The Z80 has no print command, but the ZX Spectrum has printing routines built in.',
     content: [
-      { type: 'text', text: 'The routines live in the ROM, the built-in program that comes with the machine. A routine is a piece of code you can run from your own program, which then carries on where it left off.\n`CALL` followed by an address runs the routine there. You will write routines of your own later. `RST` ("restart") is a one-byte call to a fixed address, and `RST 0x10` calls the ROM routine that prints the character whose code is in A.' },
+      { type: 'text', text: 'The routines live in the ROM, the built-in program that comes with the machine. A routine is a piece of code you can run from your own program, which then carries on where it left off.\n`CALL` ("call subroutine") followed by an address runs the routine there. You will write routines of your own later. `RST` ("restart") is a one-byte call to a fixed address, and `RST 0x10` calls the ROM routine that prints the character whose code is in A.' },
       { type: 'text', text: 'Before anything can be printed, the ROM needs to know where to print. Load A with 2 (the main screen) and `CALL 0x1601`, the ROM routine that opens a channel. Do this once, at the start of every program that prints.' },
       { type: 'tip', text: 'Opening the channel is a ROM routine too, and it uses the registers. Of A, B, C, D, E, H and L only B keeps its value, so open the channel before you load your own values.' },
       { type: 'compare', high: 'print("H")', z80: "LD A,'H'\nRST 0x10" },
@@ -64,7 +64,7 @@ export default [
         caption: '`LD BC,65` puts 65 in the pair: B (the high byte) becomes 0 and C (the low byte) becomes 65.',
         prints: 'A65',
       },
-      { type: 'tip', text: 'The ROM number routines use the registers freely, so treat A, BC, DE, HL and the flags as changed afterwards. `RST 0x10` is gentler: it keeps BC, DE and HL, but still changes A and the flags. If you need a value later, keep a copy in memory or reload it (or save it with `PUSH` and `POP`, which you will meet later).' },
+      { type: 'tip', text: 'The ROM number routines use the registers freely, so treat A, BC, DE, HL and the flags as changed afterwards. `RST 0x10` is gentler: it keeps BC, DE and HL, but still changes A and the flags. If you need a value later, keep a copy in memory or reload it. You can also save it with `PUSH` ("push onto the stack") and `POP` ("pop off the stack"), which you will meet later.' },
     ],
     task: ['Register B holds a number. Print it as a decimal number.'],
     starterCode: startWithScreen('B holds a number', 'CALL 0x2D2B then CALL 0x2DE3 print BC as a number'),

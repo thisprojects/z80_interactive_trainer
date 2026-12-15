@@ -7,7 +7,7 @@ export default [
     module: 'Control flow',
     intro: 'Instructions normally run top to bottom. A jump sends the processor somewhere else.',
     content: [
-      { type: 'text', text: 'A label is a name for a place in your program, written at the start of a line with a colon: `skip:`. A jump instruction moves the processor to a label instead of the next line.\n`JP label` can reach anywhere. `JR label` ("jump relative") is one byte shorter, but only reaches about 128 bytes either way. That is plenty for most loops and decisions. Shorter is not always faster: a `JR` that jumps takes slightly longer than a `JP`.' },
+      { type: 'text', text: 'A label is a name for a place in your program, written at the start of a line with a colon: `skip:`. A jump instruction moves the processor to a label instead of the next line.\n`JP label` ("jump") can reach anywhere. `JR label` ("jump relative") is one byte shorter, but only reaches about 128 bytes either way. That is plenty for most loops and decisions. Shorter is not always faster: a `JR` that jumps takes slightly longer than a `JP`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -48,7 +48,7 @@ done:   HALT`,
     id: 'if-equal',
     title: 'Flags, compare and if',
     module: 'Control flow',
-    intro: 'The flags record what the last instruction produced. `CP` sets them for a comparison and `JR Z` or `JR NZ` acts on them.',
+    intro: 'The flags record what the last instruction produced. `CP` ("compare") sets them for a comparison and `JR Z` or `JR NZ` acts on them.',
     content: [
       { type: 'text', text: 'Most arithmetic instructions leave behind a few one-bit flags. The Zero flag (Z) is set when the result was 0. `CP x` ("compare") works out `A - x` only to set the flags, then throws the answer away, so A is not changed. After `CP`, Z is set if A equals x.' },
       { type: 'text', text: '`JR Z,label` jumps only if Z is set, and `JR NZ,label` jumps only if it is clear. To run some code only when a condition is true, jump over it when the condition is false:' },

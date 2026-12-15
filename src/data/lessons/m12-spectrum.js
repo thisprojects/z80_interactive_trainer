@@ -131,7 +131,7 @@ go:     DB "GO"`,
     module: SCREEN,
     intro: 'The keys are read through port 0xFE, five at a time.',
     content: [
-      { type: 'text', text: 'Some devices are reached through ports, not memory. `IN A,(0xFE)` reads the keyboard. Load A first: its value goes out with the port number and picks a half-row of five keys. A pressed key reads as a 0 bit. Bit 0 is the key at the outer edge.' },
+      { type: 'text', text: 'Some devices are reached through ports, not memory. `IN A,(0xFE)` ("input") reads the keyboard. Load A first: its value goes out with the port number and picks a half-row of five keys. A pressed key reads as a 0 bit. Bit 0 is the key at the outer edge.' },
       {
         type: 'table',
         head: ['A', 'keys, bit 0 first'],
@@ -185,7 +185,7 @@ done:   HALT`,
     module: SCREEN,
     intro: 'Read all eight half-rows in turn to find whichever key is down.',
     content: [
-      { type: 'text', text: '`IN r,(C)` reads the port whose number is in BC, so B picks the half-row and C holds `0xFE`. Start B at `0xFE` and `RLC B` slides its single 0 along one place each time. The Carry from that rotate is 1 until the 0 reaches the end, which ends the loop. `CPL` then `AND 0x1F` turns the five key bits into 1 for pressed.' },
+      { type: 'text', text: '`IN r,(C)` reads the port whose number is in BC, so B picks the half-row and C holds `0xFE`. Start B at `0xFE` and `RLC B` slides its single 0 along one place each time. The Carry from that rotate is 1 until the 0 reaches the end, which ends the loop. `CPL` ("complement", which flips every bit) then `AND 0x1F` turns the five key bits into 1 for pressed.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -338,7 +338,7 @@ echo:   LD A,1
     module: SCREEN,
     intro: 'Port 0xFE also sets the colour of the border round the screen.',
     content: [
-      { type: 'text', text: '`OUT (0xFE),A` sends A to port 0xFE. Bits 0 to 2 set the border colour, using the same numbers as ink. Bit 4 drives the speaker, so keep it 0 when you only mean to change the colour.' },
+      { type: 'text', text: '`OUT (0xFE),A` ("output") sends A to port 0xFE. Bits 0 to 2 set the border colour, using the same numbers as ink. Bit 4 drives the speaker, so keep it 0 when you only mean to change the colour.' },
       {
         type: 'code',
         code: `        ORG 0x8000

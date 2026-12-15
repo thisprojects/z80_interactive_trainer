@@ -184,7 +184,7 @@ src:    DB "Hi!"
 dst:    DS 3            ; three empty bytes`,
         prints: 'H',
       },
-      { type: 'tip', text: 'If the destination overlaps the source and sits above it, `LDIR` would overwrite bytes it has not copied yet. Use `LDDR` instead: it works backwards, so start HL and DE at the last byte of each block.' },
+      { type: 'tip', text: 'If the destination overlaps the source and sits above it, `LDIR` would overwrite bytes it has not copied yet. Use `LDDR` ("load, decrement, repeat") instead: it works backwards, so start HL and DE at the last byte of each block.' },
       { type: 'tip', text: 'A count of 0 does not copy nothing. BC is reduced before it is tested, so `LDIR` with BC = 0 copies 65,536 bytes, and `LDDR` does the same. If a length can be 0, check it first.' },
     ],
     task: ['Create a six-byte array called source holding 1, 2, 3, 4, 5 and 6, and an empty six-byte block called target.', 'Copy the whole of source into target. Do not change source.'],
@@ -211,7 +211,7 @@ target: DS 6`,
     id: 'search',
     title: 'Searching with CPIR',
     module: 'Arrays and strings',
-    intro: '`CPIR` scans a block for a value in A without a loop.',
+    intro: '`CPIR` ("compare, increment, repeat") scans a block for a value in A without a loop.',
     content: [
       { type: 'text', text: 'Put the value to find in `A`, the start of the block in `HL` and the number of bytes to search in `BC`. Then run `CPIR` ("compare, increment, repeat"). It stops at the first byte equal to A, or when BC runs out.\nIf it found the value, the Zero flag is set and HL is one past it. If not, Zero is clear.' },
       { type: 'compare', high: 'if 30 in data:\n    show("Y")', z80: '        LD A,30\n        CPIR\n        JR NZ,missing\n        ; found it\nmissing:' },
@@ -233,7 +233,7 @@ show:   RST 0x10        ; prints Y
 data:   DB 10,20,30,40,50`,
         prints: 'Y',
       },
-      { type: 'tip', text: '`CPI` is the single-step version: it compares once, moves HL on and counts BC down. A loop of `CPI` lets you do extra work between bytes.' },
+      { type: 'tip', text: '`CPI` ("compare, increment") is the single-step version: it compares once, moves HL on and counts BC down. A loop of `CPI` lets you do extra work between bytes.' },
       { type: 'tip', text: '`CPIR` with BC = 0 searches 65,536 bytes, not none. If the block can be empty, check the length before you search.' },
     ],
     task: ['Create a block of text called text holding the nine characters Hello*Z80.', 'If the byte 0x2A (the star character) appears anywhere in text, put 1 in register D. Otherwise D must be 0.'],
@@ -602,7 +602,7 @@ number: DB "207",0`,
     module: 'Arrays and strings',
     intro: 'The block instructions have single-step and backwards forms.',
     content: [
-      { type: 'text', text: '`LDI` copies one byte from (HL) to (DE), moves both up and counts BC down. `LDD` does the same moving down. After either, P/V has a third job: it is set while BC is not yet 0, so `JP PE` means "more to do". That lets you do work between bytes, such as stopping at a terminator.' },
+      { type: 'text', text: '`LDI` ("load, increment") copies one byte from (HL) to (DE), moves both up and counts BC down. `LDD` ("load, decrement") does the same moving down. After either, P/V has a third job: it is set while BC is not yet 0, so `JP PE` means "more to do". That lets you do work between bytes, such as stopping at a terminator.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -615,7 +615,7 @@ next:   LDI             ; copy one byte
 source: DB "ABCDEF"
 target: DS 6`,
       },
-      { type: 'text', text: '`CPD` and `CPDR` search backwards: start HL at the last byte. When `CPDR` finds a match, Z is set and HL is one below it.' },
+      { type: 'text', text: '`CPD` ("compare, decrement") and `CPDR` ("compare, decrement, repeat") search backwards: start HL at the last byte. When `CPDR` finds a match, Z is set and HL is one below it.' },
       {
         type: 'code',
         code: `        ORG 0x8000

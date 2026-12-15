@@ -52,7 +52,7 @@ done:   HALT`,
     intro: 'Assembly has no exceptions. A common convention is for a subroutine to return an error in the Carry flag.',
     content: [
       { type: 'text', text: 'What should a subroutine do if it cannot finish, for example when asked to divide by zero? Many Z80 programs use the Carry flag as a success/failure signal: Carry clear means OK, Carry set means error. The subroutine sets or clears Carry just before `RET`, and the caller checks it with `JR C`.' },
-      { type: 'text', text: '`SCF` sets the Carry flag and `CCF` flips it. To clear it, use `OR A` (or `AND A`), which also leaves A unchanged.' },
+      { type: 'text', text: '`SCF` ("set carry flag") sets the Carry flag and `CCF` ("complement carry flag") flips it. To clear it, use `OR A` (or `AND A`), which also leaves A unchanged.' },
       { type: 'compare', high: 'try:\n    r = divide(a, b)\nexcept ZeroDivisionError:\n    show("E")', z80: '        CALL divide\n        JR C,error\n        ; use A\n        HALT\nerror:  ; handle it\n        HALT\ndivide: ; the routine\n        RET' },
       {
         type: 'code',

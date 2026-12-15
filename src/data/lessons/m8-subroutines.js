@@ -205,7 +205,7 @@ more:   LD A,'*'
     id: 'exchange',
     title: 'Swapping pairs: EX DE,HL',
     module: 'Subroutines',
-    intro: 'HL is the pair most instructions work with, so you often calculate in DE and then swap. `EX DE,HL` does it in one instruction.',
+    intro: 'HL is the pair most instructions work with, so you often calculate in DE and then swap. `EX DE,HL` ("exchange") does it in one instruction.',
     content: [
       { type: 'text', text: 'Of the three register pairs, HL is the most capable. Any register can be read or written through `(HL)`, and `ADD HL,rr`, `SBC HL,rr` and `JP (HL)` all work on it. DE can address memory only through `LD A,(DE)` and `LD (DE),A`. So when an address, or a number you want to add to, ends up in DE, you move it into HL. `EX DE,HL` swaps the two pairs in one instruction, which is much shorter than pushing and popping.' },
       { type: 'compare', high: 'hl, de = de, hl', z80: 'EX DE,HL' },
@@ -238,7 +238,7 @@ more:   LD A,'*'
     id: 'shadow-registers',
     title: 'A spare set of registers: EXX',
     module: 'Subroutines',
-    intro: 'The Z80 has a hidden second set of registers. `EXX` swaps to it in one instruction.',
+    intro: 'The Z80 has a hidden second set of registers. `EXX` ("exchange all") swaps to it in one instruction.',
     content: [
       { type: 'text', text: 'Besides `BC`, `DE` and `HL`, the Z80 has a second hidden set called the shadow registers, written `BC\'`, `DE\'` and `HL\'`. `EXX` swaps the visible three pairs with the shadow ones in a single instruction.\nThe first `EXX` hands you a fresh set to work in. The second brings your originals back, untouched. `EX AF,AF\'` does the same for `A` and the flags.' },
       {

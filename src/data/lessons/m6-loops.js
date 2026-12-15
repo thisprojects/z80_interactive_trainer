@@ -58,7 +58,7 @@ count:  DB 1`,
     module: 'Loops',
     intro: 'Counting a number of repeats is so common that the Z80 has one instruction for it.',
     content: [
-      { type: 'text', text: '`DJNZ label` means "decrement B, and jump to the label if B is not zero". Load B with the number of repeats, put the body at the label, and finish with `DJNZ`. B counts down, so inside the loop it takes the values n, n-1, ... 1.' },
+      { type: 'text', text: '`DJNZ label` ("decrement B and jump if not zero") means "decrement B, and jump to the label if B is not zero". Load B with the number of repeats, put the body at the label, and finish with `DJNZ`. B counts down, so inside the loop it takes the values n, n-1, ... 1.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -479,7 +479,7 @@ show:   RST 0x10        ; prints B
         HALT`,
         prints: 'B',
       },
-      { type: 'tip', text: 'In other people\'s code you may see `ADD A,0x90`, `DAA`, `ADC A,0x40`, `DAA`. It is a well-known trick that turns 0 to 15 into a hex digit without a jump. You do not need it here.' },
+      { type: 'tip', text: 'In other people\'s code you may see `ADD A,0x90`, `DAA` ("decimal adjust accumulator"), `ADC A,0x40`, `DAA`. It is a well-known trick that turns 0 to 15 into a hex digit without a jump. You do not need it here.' },
     ],
     task: ['Register B holds a byte. Print it as two hex digits, using capital letters.'],
     starterCode: startWithScreen('B holds a byte'),
@@ -616,7 +616,7 @@ score:  DB 0x56,0x42,0x00`,
     id: 'digit-rotates',
     title: 'Moving decimal digits: RLD and RRD',
     module: 'Loops',
-    intro: 'RLD and RRD move decimal digits between A and a byte of memory.',
+    intro: '`RLD` ("rotate left decimal") and `RRD` ("rotate right decimal") move decimal digits between A and a byte of memory.',
     content: [
       { type: 'text', text: 'A BCD byte holds two digits. `RLD` and `RRD` move digits between such a byte in memory, `(HL)`, and A.' },
       { type: 'text', text: 'Think of three digits in a row: the right-hand digit of A, then the two digits of `(HL)`. `RLD` ("rotate left decimal") moves all three one place left, and the one that drops off the left goes round to the right. `RRD` moves them one place right. The left-hand digit of A never changes.' },

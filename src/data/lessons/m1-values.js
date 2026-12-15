@@ -5,7 +5,7 @@ export default [
     id: 'registers-and-ld',
     title: 'Registers and LD',
     module: 'Values and registers',
-    intro: 'Registers hold the numbers a program works with. `LD` puts a value into one.',
+    intro: 'Registers hold the numbers a program works with. `LD` ("load") puts a value into one.',
     content: [
       { type: 'text', text: 'In a high-level language you make a variable and give it a value. The Z80 does the same job with a few tiny, very fast storage boxes called registers, each with a fixed name. The 8-bit ones are `A B C D E H L`, and each holds a whole number from 0 to 255.' },
       { type: 'compare', high: 'b = 7', z80: 'LD B,7' },
@@ -16,10 +16,10 @@ export default [
         LD B,7          ; B = 7
         LD C,200        ; C = 200
         HALT            ; stop the processor`,
-        caption: 'Anything after a `;` is a comment for humans. Every program starts with `ORG 0x8000` and ends with `HALT`.',
+        caption: 'Anything after a `;` is a comment for humans. Every program starts with `ORG 0x8000` ("origin", where the program sits in memory) and ends with `HALT` (stop the processor).',
       },
       { type: 'tip', text: 'The processor runs one instruction after another from the top. Without `HALT` it would carry on into whatever happens to be next in memory.' },
-      { type: 'tip', text: 'Programs in this trainer finish with `HALT`. On a real Spectrum you would finish with `RET` instead, to get back to BASIC. The trainer accepts that too, and you will meet `RET` with subroutines.' },
+      { type: 'tip', text: 'Programs in this trainer finish with `HALT`. On a real Spectrum you would finish with `RET` ("return") instead, to get back to BASIC. The trainer accepts that too, and you will meet `RET` with subroutines.' },
     ],
     task: ['Make register A hold 42 and register D hold 9 when the program ends.'],
     starterCode: START,

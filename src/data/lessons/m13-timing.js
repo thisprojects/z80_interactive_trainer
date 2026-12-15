@@ -108,8 +108,8 @@ length: DB 40`,
     intro: 'Interrupt mode 2 lets the frame interrupt call a routine of yours.',
     content: [
       { type: 'text', text: 'Normally (mode 1) the interrupt runs the ROM\'s handler. In mode 2 the Z80 builds an address from two bytes. The high byte comes from register I. The low byte comes from the data bus, the wires that carry bytes around the machine.\nThe Z80 reads the handler\'s address from there. A Spectrum does not promise what the bus byte is, so fill 257 bytes with one value. Then any address read from the table is the same.' },
-      { type: 'text', text: 'Below, the table at `0x9000` is filled with `0x91`, so the CPU jumps to `0x9191`, where a `JP` leads on to the handler. A handler must save every register it uses, turn interrupts back on with `EI`, and return with `RETI`. In mode 2 the ROM\'s handler no longer runs.' },
-      { type: 'text', text: 'With interrupts off, set it up in this order:\n1. Fill the table.\n2. Put a `JP` to the handler at `0x9191`.\n3. Load register I with the high byte of the table, using `LD I,A`.\n4. Switch mode with `IM 2`, then `EI`.\n`IM 1` switches back.' },
+      { type: 'text', text: 'Below, the table at `0x9000` is filled with `0x91`, so the CPU jumps to `0x9191`, where a `JP` leads on to the handler. A handler must save every register it uses, turn interrupts back on with `EI`, and return with `RETI` ("return from interrupt"). In mode 2 the ROM\'s handler no longer runs.' },
+      { type: 'text', text: 'With interrupts off, set it up in this order:\n1. Fill the table.\n2. Put a `JP` to the handler at `0x9191`.\n3. Load register I with the high byte of the table, using `LD I,A`.\n4. Switch mode with `IM 2` ("interrupt mode"), then `EI`.\n`IM 1` switches back.' },
       {
         type: 'code',
         code: `        ORG 0x8000

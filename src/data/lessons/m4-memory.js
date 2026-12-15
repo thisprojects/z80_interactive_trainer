@@ -253,7 +253,7 @@ difference: DW 0, 0`,
     module: 'Memory and data types',
     intro: 'Give numbers names so a program says what it means.',
     content: [
-      { type: 'text', text: '`name EQU value` defines a constant. It costs nothing at run time: the assembler replaces the name with the value everywhere. You can do arithmetic on constants, and a single `EQU` at the top lets you change a value in one place.' },
+      { type: 'text', text: '`name EQU value` ("equate") defines a constant. It costs nothing at run time: the assembler replaces the name with the value everywhere. You can do arithmetic on constants, and a single `EQU` at the top lets you change a value in one place.' },
       { type: 'compare', high: 'WIDTH = 4\nHEIGHT = 3\narea = WIDTH * HEIGHT', z80: 'WIDTH   EQU 4\nHEIGHT  EQU 3\n        LD A,WIDTH*HEIGHT' },
       {
         type: 'code',
