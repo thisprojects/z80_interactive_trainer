@@ -7,7 +7,7 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 The modules run in this order, and a lesson may use anything taught before it:
 
 1. Values and registers: `LD`, copying, bits and bytes, number forms.
-2. Arithmetic and bits: add, subtract, bytes and negative numbers (wraparound, `NEG`), increment, shifts, masks, `SET`/`RES`, 16-bit values, carry, rotates (`RLCA`/`RRCA`, `RL`/`RR` through carry), `SBC HL`.
+2. Arithmetic and bits: add, subtract, bytes and negative numbers (wraparound, `NEG`), increment, shifts (`SLA`/`SRL`, `SRA` for signed numbers), masks, `SET`/`RES`, 16-bit values, carry, one lesson for each pair of rotates (`RLCA`/`RRCA`, `RLC`/`RRC`, `RLA`/`RRA`, `RL`/`RR`), `SBC HL`.
 3. Printing to the screen: opening the screen (`CALL 0x1601`), `RST 0x10` for characters and newlines, and the ROM number printer (`CALL 0x2D2B`, `CALL 0x2DE3`).
 4. Memory and data types: addresses, pointers, arrays, words, 32-bit sums with `ADD`/`ADC HL`, `EQU`, instructions as bytes, the Spectrum memory map, lengths with `$`.
 5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions, signed overflow, signed comparison, sign extension, parity.

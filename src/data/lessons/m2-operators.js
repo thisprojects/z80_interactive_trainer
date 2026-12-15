@@ -152,7 +152,7 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'There is no multiply instruction. Shifting the bits left or right doubles or halves a number.',
     content: [
-      { type: 'text', text: 'In decimal, moving every digit one place left multiplies the number by 10, so 42 becomes 420. Binary works the same way, but each place is worth 2, so moving every bit one place left doubles the number: `%101` (5) becomes `%1010` (10). `SLA r` ("shift left arithmetic") doubles a register, and `SRL r` ("shift right logical") halves it, dropping the remainder.' },
+      { type: 'text', text: 'In decimal, moving every digit one place left multiplies the number by 10, so 42 becomes 420. Binary works the same way, but each place is worth 2, so moving every bit one place left doubles the number: `%101` (5) becomes `%1010` (10). `SLA r` ("shift left arithmetic") doubles a register, and `SRL r` ("shift right logical") halves it, dropping the remainder. `SRL` suits numbers from 0 to 255. A later lesson halves negative numbers.' },
       { type: 'compare', high: 'x = x * 2\nx = x // 2', z80: 'SLA A\nSRL A' },
       {
         type: 'code',
@@ -184,6 +184,44 @@ export default [
       { name: 'A = 5', setup: { registers: { A: 5 } }, expect: { registers: { A: 40, B: 1 } } },
       { name: 'A = 31', setup: { registers: { A: 31 } }, expect: { registers: { A: 248, B: 7 } } },
       { name: 'A = 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0, B: 0 } } },
+    ],
+  },
+  {
+    id: 'signed-halving',
+    title: 'Halving signed numbers: SRA',
+    module: 'Arithmetic and bits',
+    intro: '`SRA r` ("shift right arithmetic") halves a signed number and keeps its sign.',
+    content: [
+      { type: 'text', text: '`SRL` fills the top bit with 0. That would turn a negative number into a positive one, because the top bit of a signed byte is its sign. `SRA r` copies the top bit back in instead, so the sign stays.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,-8         ; %11111000
+        SRA A           ; -4 = %11111100: the sign is kept
+        LD B,-8
+        SRL B           ; 124 = %01111100: the sign is lost
+        HALT`,
+      },
+      { type: 'text', text: 'As with `SRL`, the bit that falls off goes into Carry. A shift cannot divide exactly when there is a remainder. `SRA` rounds down, towards minus infinity, so -7 becomes -4 and not -3.' },
+      { type: 'tip', text: 'There is no separate left version. `SLA` already doubles a signed number correctly, as long as the answer still fits in a byte.' },
+    ],
+    task: ['Register A holds a signed number.', 'Divide it by 8, rounding down, and leave the answer in A.'],
+    starterCode: startWith('A contains a signed number'),
+    hints: hints(
+      ['Which of the two right shifts keeps the sign of a negative number?', 'Each shift right divides by 2, so dividing by 8 takes three of them.'],
+      'SRA three times.',
+      `        ORG 0x8000
+        SRA A           ; A / 2
+        SRA A           ; A / 4
+        SRA A           ; A / 8, rounded down
+        HALT`,
+    ),
+    tests: [
+      { name: '100 becomes 12', setup: { registers: { A: 100 } }, expect: { registers: { A: 12 } } },
+      { name: '-128 becomes -16', setup: { registers: { A: 128 } }, expect: { registers: { A: 240 } } },
+      { name: '-9 rounds down to -2', setup: { registers: { A: 247 } }, expect: { registers: { A: 254 } } },
+      { name: '-1 stays -1', setup: { registers: { A: 255 } }, expect: { registers: { A: 255 } } },
+      { name: '0 stays 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
     ],
   },
   {
@@ -348,7 +386,7 @@ export default [
   },
   {
     id: 'rotate-bits',
-    title: 'Rotating bits',
+    title: 'Rotating A: RLCA and RRCA',
     module: 'Arithmetic and bits',
     intro: 'A rotate is a shift where the bit that falls off one end comes back in at the other, so no bit is lost.',
     content: [
@@ -363,7 +401,7 @@ export default [
         RRCA            ; 1000 0001: and back again
         HALT`,
       },
-      { type: 'text', text: '`RLCA` and `RRCA` work only on A. For any other register use `RLC r` ("rotate left circular") and `RRC r` ("rotate right circular"), for example `RLC B`. Rotating eight times brings a byte back to where it started.' },
+      { type: 'text', text: 'Rotating eight times brings a byte back to where it started. Other registers have their own rotates, which come in the next lesson.' },
     ],
     task: ['A holds a byte, such as 60 (0011 1100 in binary).', 'Swap its left four bits with its right four bits, so 60 becomes 195 (1100 0011) and 18 (0001 0010) becomes 33 (0010 0001).', 'Use rotates only.'],
     starterCode: startWith('A contains a byte', 'swap its high and low 4 bits'),
@@ -385,12 +423,89 @@ export default [
     ],
   },
   {
+    id: 'rotate-register',
+    title: 'Rotating any register: RLC and RRC',
+    module: 'Arithmetic and bits',
+    intro: '`RLC r` ("rotate left circular") and `RRC r` ("rotate right circular") do for any register what `RLCA` and `RRCA` do for A.',
+    content: [
+      { type: 'text', text: '`RLCA` and `RRCA` work only on A. `RLC r` and `RRC r` work on B, C, D, E, H, L and A, so you can rotate a value where it is. As before, the bit that goes round is also copied into the Carry flag.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD B,%10000001
+        RLC B           ; %00000011: the top 1 came round
+        LD C,%10000001
+        RRC C           ; %11000000: the bottom 1 came round
+        HALT`,
+      },
+      { type: 'text', text: 'There is one more difference. `RLCA` and `RRCA` leave the Zero flag alone, but `RLC r` and `RRC r` set it from the result. The flags lessons later in the course show why that matters.' },
+    ],
+    task: ['Register B holds a byte, which must not change.', 'Put B rotated left by 2 places in register C.', 'Put B rotated right by 2 places in register D.'],
+    starterCode: startWith('B contains a byte', 'C = B rotated left by 2, D = B rotated right by 2'),
+    hints: hints(
+      ['Copy B into C and into D first, so that B itself never changes.', 'Rotate C left and D right, once for each place.'],
+      'Copy B twice, then RLC C twice and RRC D twice.',
+      `        ORG 0x8000
+        LD C,B
+        LD D,B
+        RLC C           ; C rotated left once
+        RLC C           ; and twice
+        RRC D           ; D rotated right once
+        RRC D           ; and twice
+        HALT`,
+    ),
+    tests: [
+      { name: '129 gives 6 and 96', setup: { registers: { B: 129 } }, expect: { registers: { B: 129, C: 6, D: 96 } } },
+      { name: '15 gives 60 and 195', setup: { registers: { B: 15 } }, expect: { registers: { B: 15, C: 60, D: 195 } } },
+      { name: '64 gives 1 and 16', setup: { registers: { B: 64 } }, expect: { registers: { B: 64, C: 1, D: 16 } } },
+      { name: '255 stays 255', setup: { registers: { B: 255 } }, expect: { registers: { B: 255, C: 255, D: 255 } } },
+      { name: '0 stays 0', setup: { registers: { B: 0 } }, expect: { registers: { B: 0, C: 0, D: 0 } } },
+    ],
+  },
+  {
+    id: 'rotate-a-carry',
+    title: 'Carry as a ninth bit: RLA and RRA',
+    module: 'Arithmetic and bits',
+    intro: '`RLA` ("rotate left accumulator") and `RRA` ("rotate right accumulator") rotate A through the Carry flag, which acts as a ninth bit.',
+    content: [
+      { type: 'text', text: '`RLCA` sends the top bit of A round to the bottom. `RLA` sends it into the Carry flag instead, and brings the old Carry in at the bottom. So A and Carry form a ring of nine bits, and `RLA` turns the ring one place left. `RRA` turns it one place right.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,200
+        ADD A,100       ; 300: A = 44 and Carry = 1
+        RLA             ; A = 89: Carry came in, a 0 went out
+        RRA             ; A = 44 and Carry = 1 again
+        HALT`,
+      },
+      { type: 'tip', text: 'After `ADD`, Carry is the ninth bit of the sum. So `RRA` shifts the whole nine-bit sum right, where `SRL A` would lose the ninth bit.' },
+    ],
+    task: ['Registers A and B each hold a number from 0 to 255.', 'Leave the average of the two, rounded down, in register A.'],
+    starterCode: startWith('A and B contain numbers from 0 to 255', 'leave (A + B) / 2 in A'),
+    hints: hints(
+      ['The sum can be bigger than 255, so it needs nine bits. After ADD, where is the ninth bit?', 'Halving the sum means shifting all nine bits right by one place.'],
+      'ADD A,B, then RRA.',
+      `        ORG 0x8000
+        ADD A,B         ; the sum, with its ninth bit in Carry
+        RRA             ; (A + B) / 2, rounded down
+        HALT`,
+    ),
+    tests: [
+      { name: '200 and 100 give 150', setup: { registers: { A: 200, B: 100 } }, expect: { registers: { A: 150 } } },
+      { name: '255 and 255 give 255', setup: { registers: { A: 255, B: 255 } }, expect: { registers: { A: 255 } } },
+      { name: '3 and 4 give 3', setup: { registers: { A: 3, B: 4 } }, expect: { registers: { A: 3 } } },
+      { name: '1 and 1 give 1', setup: { registers: { A: 1, B: 1 } }, expect: { registers: { A: 1 } } },
+      { name: '255 and 0 give 127', setup: { registers: { A: 255, B: 0 } }, expect: { registers: { A: 127 } } },
+      { name: '0 and 0 give 0', setup: { registers: { A: 0, B: 0 } }, expect: { registers: { A: 0 } } },
+    ],
+  },
+  {
     id: 'rotate-carry',
-    title: 'Rotating through the Carry flag',
+    title: 'Rotating any register through Carry: RL and RR',
     module: 'Arithmetic and bits',
     intro: '`RL` ("rotate left") and `RR` ("rotate right") rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
     content: [
-      { type: 'text', text: '`RL r` ("rotate left through carry") puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right through carry") does the same the other way.\n`RLA` and `RRA` ("rotate left accumulator" and "rotate right accumulator") are the one-byte versions for A. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
+      { type: 'text', text: '`RL r` ("rotate left through carry") does what `RLA` does, but on any register. It puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right through carry") does the same the other way.\nCarry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
       { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
       {
         type: 'code',
@@ -401,7 +516,6 @@ export default [
         HALT            ; HL = 3 * 256 + 128 = 896`,
       },
       { type: 'text', text: 'Halving goes the other way, from the high byte to the low byte: `SRL H` first, so its bottom bit drops into Carry, then `RR L` to bring that bit in at the top of the low byte.' },
-      { type: 'tip', text: '`SRA r` ("shift right arithmetic") keeps the top bit, which is the sign of a signed number. So it turns -8 (`1111 1000`) into -4 (`1111 1100`). `SRL` fills with 0 and would give 124.' },
     ],
     task: ['HL holds a 16-bit number.', 'Halve it (rounding down), leaving the answer in HL.', 'Use shifts and rotates, not repeated subtraction.'],
     starterCode: startWith('HL contains a 16-bit number'),

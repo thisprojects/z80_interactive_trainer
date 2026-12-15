@@ -1046,7 +1046,7 @@ stock:  DB 1,5,100
     task: ['Register A holds a byte.', 'Reverse the order of its bits, so in binary 00000001 becomes 10000000 and 00010010 becomes 01001000.', 'Leave the result in A.'],
     explanation: 'Reversing bits is used in graphics (mirroring a sprite) and in signal processing.',
     starterCode: '        ORG 0x8000\n\n        ; A contains a byte\n\n        HALT\n',
-    uses: ['rotate-bits', 'rotate-carry', 'djnz'],
+    uses: ['rotate-a-carry', 'rotate-carry', 'djnz'],
     hints: [
       { title: 'Hint 1', body: 'Take the bits from one end of A and add them to the other end of a second register, one at a time.' },
       { title: 'Hint 2', body: 'A rotate or shift right drops A\'s lowest bit into the carry flag. A rotate left through carry brings that carry in at the bottom of another register.' },
@@ -1281,7 +1281,7 @@ done:   HALT
     task: ['HL holds a number and C a divisor from 1 to 255.', 'Leave the whole-number answer in HL and the remainder in A.'],
     explanation: 'The Z80 has no divide instruction. The answer can need all sixteen bits.',
     starterCode: '        ORG 0x8000\n\n        ; HL = number, C = divisor\n\n        HALT\n',
-    uses: ['shift-multiply', 'while-loops'],
+    uses: ['shift-multiply', 'while-loops', 'rotate-a-carry'],
     hints: [
       { title: 'Hint 1', body: 'Subtracting the divisor over and over and counting works. A much faster way is long division in binary, one bit at a time, sixteen times.' },
       { title: 'Hint 2', body: 'ADD HL,HL pushes the top bit of HL into Carry, and RLA takes it into the remainder in A. The empty bottom bit of HL is where the next bit of the answer goes.' },
