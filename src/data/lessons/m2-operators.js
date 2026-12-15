@@ -305,8 +305,9 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'A byte only holds 0 to 255. The Carry flag lets you add bigger numbers by working on one byte at a time.',
     content: [
-      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and wrapped. `200 + 100` leaves 44 in A with Carry set. `20 + 30` leaves Carry clear.' },
-      { type: 'text', text: 'So you can add big numbers one byte at a time, like carrying a 1 on paper. In `BC`, B is the high byte and C the low byte, so 496 is B = 1 and C = 240.\nAdd the low bytes first with `ADD`. Then add the high bytes with `ADC A,x` ("add with carry"), which also adds the Carry.' },
+      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and wrapped. `200 + 100` leaves 44 in A with Carry set.' },
+      { type: 'text', text: 'So you can add big numbers one byte at a time, like carrying a 1 on paper. In `BC`, B is the high byte and C the low byte. Each 1 in the high byte is worth 256, which is one more than a byte can hold.\nSo B = 1 and C = 240 is 1 x 256 + 240 = 496. B = 2 would be 2 x 256 + 240 = 752.' },
+      { type: 'text', text: 'Add the low bytes first with `ADD`. Then add the high bytes with `ADC A,x` ("add with carry"), which also adds the Carry.' },
       { type: 'text', text: 'Here is 496 + 288. Each pair of bytes goes through A, and the answer is built up in HL:' },
       {
         type: 'code',
@@ -323,7 +324,7 @@ export default [
         caption: 'H = 3 and L = 16, which is 3 x 256 + 16 = 784, or 496 + 288.',
       },
       { type: 'tip', text: '`ADC` on the low byte would add any Carry left over from earlier code. `LD` never changes the flags, so the Carry survives the loads in between.' },
-      { type: 'tip', text: '`ADD HL,rr` does all this in one step for 16 bits. A later lesson adds 32-bit numbers with `ADD` and `ADC`.' },
+      { type: 'tip', text: '`ADD HL,rr` adds 16 bits in one step. A later lesson adds 32-bit numbers with `ADD` and `ADC`.' },
     ],
     task: ['BC and DE hold 16-bit numbers (B and D are the high bytes).', 'Add DE to BC using 8-bit instructions, so that the Carry passes from the low byte to the high byte.', 'Leave the sum in BC.'],
     starterCode: startWith('BC and DE contain 16-bit numbers', 'use ADD and ADC on A, not ADD HL'),
