@@ -480,23 +480,23 @@ export default [
       },
       { type: 'tip', text: 'After `ADD`, Carry is the ninth bit of the sum. So `RRA` shifts the whole nine-bit sum right, where `SRL A` would lose the ninth bit.' },
     ],
-    task: ['Registers A and B each hold a number from 0 to 255.', 'Leave the average of the two, rounded down, in register A.'],
-    starterCode: startWith('A and B contain numbers from 0 to 255', 'leave (A + B) / 2 in A'),
+    task: ['Register A holds a number from 0 to 255.', 'Add 99 to it, then halve the whole sum, rounding down.', 'Leave the answer in register A.'],
+    starterCode: startWith('A contains a number from 0 to 255', 'leave (A + 99) / 2 in A'),
     hints: hints(
       ['The sum can be bigger than 255, so it needs nine bits. After ADD, where is the ninth bit?', 'Halving the sum means shifting all nine bits right by one place.'],
-      'ADD A,B, then RRA.',
+      'ADD A,99, then RRA.',
       `        ORG 0x8000
-        ADD A,B         ; the sum, with its ninth bit in Carry
-        RRA             ; (A + B) / 2, rounded down
+        ADD A,99        ; the sum, with its ninth bit in Carry
+        RRA             ; (A + 99) / 2, rounded down
         HALT`,
     ),
     tests: [
-      { name: '200 and 100 give 150', setup: { registers: { A: 200, B: 100 } }, expect: { registers: { A: 150 } } },
-      { name: '255 and 255 give 255', setup: { registers: { A: 255, B: 255 } }, expect: { registers: { A: 255 } } },
-      { name: '3 and 4 give 3', setup: { registers: { A: 3, B: 4 } }, expect: { registers: { A: 3 } } },
-      { name: '1 and 1 give 1', setup: { registers: { A: 1, B: 1 } }, expect: { registers: { A: 1 } } },
-      { name: '255 and 0 give 127', setup: { registers: { A: 255, B: 0 } }, expect: { registers: { A: 127 } } },
-      { name: '0 and 0 give 0', setup: { registers: { A: 0, B: 0 } }, expect: { registers: { A: 0 } } },
+      { name: '200 gives 149', setup: { registers: { A: 200 } }, expect: { registers: { A: 149 } } },
+      { name: '255 gives 177', setup: { registers: { A: 255 } }, expect: { registers: { A: 177 } } },
+      { name: '157 gives 128', setup: { registers: { A: 157 } }, expect: { registers: { A: 128 } } },
+      { name: '156 gives 127', setup: { registers: { A: 156 } }, expect: { registers: { A: 127 } } },
+      { name: '1 gives 50', setup: { registers: { A: 1 } }, expect: { registers: { A: 50 } } },
+      { name: '0 gives 49', setup: { registers: { A: 0 } }, expect: { registers: { A: 49 } } },
     ],
   },
   {
