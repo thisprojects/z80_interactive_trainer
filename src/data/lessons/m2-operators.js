@@ -152,7 +152,7 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'There is no multiply instruction. Shifting the bits left or right doubles or halves a number.',
     content: [
-      { type: 'text', text: 'Binary works like decimal: shift every digit one place left and the number grows by its base. In decimal that is times 10. In binary it is times 2. `SLA r` ("shift left arithmetic") doubles a register, and `SRL r` ("shift right logical") halves it, dropping the remainder.' },
+      { type: 'text', text: 'In decimal, moving every digit one place left multiplies the number by 10, so 42 becomes 420. Binary works the same way, but each place is worth 2, so moving every bit one place left doubles the number: `%101` (5) becomes `%1010` (10). `SLA r` ("shift left arithmetic") doubles a register, and `SRL r` ("shift right logical") halves it, dropping the remainder.' },
       { type: 'compare', high: 'x = x * 2\nx = x // 2', z80: 'SLA A\nSRL A' },
       {
         type: 'code',
