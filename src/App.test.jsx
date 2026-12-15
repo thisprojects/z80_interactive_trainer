@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App.jsx'
@@ -14,10 +14,17 @@ vi.mock('@uiw/react-codemirror', () => ({
 
 const openChallenges = () => userEvent.click(screen.getByRole('tab', { name: 'Challenges' }))
 
-// jsdom has no dialogs: answer "OK" to Reset's question unless a test says otherwise
-let confirm
-beforeEach(() => { confirm = vi.spyOn(window, 'confirm').mockReturnValue(true) })
-afterEach(() => confirm.mockRestore())
+// Reset opens a menu, then a pop-up that must be confirmed. These walk through both steps.
+const openResetMenu = () => userEvent.click(screen.getByRole('button', { name: /^Reset/ }))
+const chooseReset = async (kind) => {
+  await openResetMenu()
+  await userEvent.click(screen.getByRole('menuitem', { name: `Reset ${kind}` }))
+}
+const confirmReset = (kind) => userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: `Reset ${kind}` }))
+const doReset = async (kind = 'single') => {
+  await chooseReset(kind)
+  await confirmReset(kind)
+}
 
 describe('App: challenges', () => {
   it('uses a 30/70 split with instructions on the left and the editor on the right', async () => {
@@ -167,21 +174,49 @@ describe('App: editor', () => {
     render(<App />)
     const first = screen.getByLabelText('editor')
     fireEvent.change(first, { target: { value: 'my work' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await doReset()
     const after = screen.getByLabelText('editor')
     expect(after).not.toBe(first) // a fresh editor, so it cannot keep stale text
     expect(after).toHaveValue(lessons[0].starterCode)
   })
 
-  it('keeps the work if the Reset question is declined, and does not ask when there is none', async () => {
+  it('keeps the work if the Reset pop-up is cancelled', async () => {
     render(<App />)
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
-    expect(confirm).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('editor'), { target: { value: 'my work' } })
-    confirm.mockReturnValue(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
-    expect(confirm).toHaveBeenCalledOnce()
+    await chooseReset('single')
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByLabelText('editor')).toHaveValue('my work')
+    await chooseReset('single')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('editor')).toHaveValue('my work')
+  })
+
+  it('opens a menu under Reset, and each choice shows its own explanation', async () => {
+    render(<App />)
+    await openResetMenu()
+    expect(screen.getByRole('menuitem', { name: 'Reset single' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Reset all' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reset single' }))
+    expect(screen.getByRole('alertdialog', { name: 'Reset this lesson?' })).toHaveTextContent(/other lessons, challenges and ticks are not touched/)
+    await userEvent.keyboard('{Escape}')
+    await chooseReset('all')
+    expect(screen.getByRole('alertdialog', { name: 'Reset everything?' })).toHaveTextContent(/every lesson, every challenge and the sandbox/)
+  })
+
+  it('Reset all restores every lesson, challenge and the sandbox, and clears the ticks', async () => {
+    localStorage.setItem('z80_trainer:lesson:code:adding', 'saved lesson work')
+    localStorage.setItem('z80_trainer:code:gcd', 'saved challenge work')
+    localStorage.setItem('z80_trainer:sandbox:code', 'saved sandbox work')
+    localStorage.setItem('z80_trainer:done', JSON.stringify(['adding', 'gcd']))
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('editor'), { target: { value: 'open lesson work' } })
+    await doReset('all')
+    expect(screen.getByLabelText('editor')).toHaveValue(lessons[0].starterCode)
+    for (const key of ['z80_trainer:lesson:code:adding', 'z80_trainer:code:gcd', 'z80_trainer:sandbox:code', 'z80_trainer:done', `z80_trainer:lesson:code:${lessons[0].id}`]) {
+      expect(localStorage.getItem(key)).toBeNull()
+    }
   })
 
   it('shows assembly errors and resets to the starter code', async () => {
@@ -189,7 +224,7 @@ describe('App: editor', () => {
     fireEvent.change(screen.getByLabelText('editor'), { target: { value: '  BOGUS' } })
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/Unknown instruction/)
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await doReset()
     expect(screen.getByLabelText('editor')).toHaveValue(lessons[0].starterCode)
   })
 })
@@ -243,7 +278,7 @@ describe('App: sandbox', () => {
     type('  ORG 0x8000\nloop: JP loop\n')
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     expect(screen.getByText(/ran too long/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await doReset()
     expect(screen.getByLabelText('editor').value).toContain("LD A,'H'")
     expect(screen.getByText(/Press Run/)).toBeInTheDocument()
   })

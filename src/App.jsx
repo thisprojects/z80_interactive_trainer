@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import challenges from './data/challenges.js'
 import lessons from './data/lessons.js'
-import { useActivity, useProgress, useSandbox, useTab, CHALLENGE_KEYS, LESSON_KEYS, SANDBOX_STARTER } from './hooks/useActivity.js'
+import { useActivity, useProgress, useSandbox, useTab, CHALLENGE_KEYS, LESSON_KEYS } from './hooks/useActivity.js'
 import { runChallenge, runProgram } from './z80/runner.js'
 import NavBar from './components/NavBar.jsx'
 import InstructionPane from './components/InstructionPane.jsx'
@@ -10,11 +10,13 @@ import EditorPane from './components/EditorPane.jsx'
 import OutputPanel from './components/OutputPanel.jsx'
 import CheatSheet from './components/CheatSheet.jsx'
 import SandboxPane from './components/SandboxPane.jsx'
+import ConfirmDialog from './components/ConfirmDialog.jsx'
 
 export default function App({ onHome }) {
   const [tab, setTab] = useTab()
   const [showCheatSheet, setShowCheatSheet] = useState(false)
-  const { done, markDone } = useProgress()
+  const { done, markDone, clear: clearProgress } = useProgress()
+  const [pendingReset, setPendingReset] = useState(null) // 'single' or 'all' while the pop-up is open
   const lessonState = useActivity(lessons, LESSON_KEYS)
   const challengeState = useActivity(challenges, CHALLENGE_KEYS)
 
@@ -48,12 +50,18 @@ export default function App({ onHome }) {
     if (verdict.passed) markDone(item.id)
   }
 
-  // Reset cannot be undone, so it asks first whenever there is work to lose.
+  // Reset cannot be undone, so both kinds ask first, in a pop-up that explains what is lost.
+  const noun = sandbox ? 'program' : learning ? 'lesson' : 'challenge'
   const confirmReset = () => {
-    const target = sandbox ? sandboxState : current
-    const starter = sandbox ? SANDBOX_STARTER : item.starterCode
-    if (target.code !== starter && !window.confirm('Discard your changes and go back to the starting code? This cannot be undone.')) return
-    target.reset()
+    if (pendingReset === 'all') {
+      lessonState.resetAll()
+      challengeState.resetAll()
+      sandboxState.reset()
+      clearProgress()
+    } else {
+      (sandbox ? sandboxState : current).reset()
+    }
+    setPendingReset(null)
   }
 
   const changeTab = (next) => {
@@ -66,7 +74,7 @@ export default function App({ onHome }) {
   // Ctrl/Cmd+Enter runs the program. Captured before CodeMirror sees it, because the
   // editor would otherwise treat it as "insert a blank line".
   const onKeyDownCapture = (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !showCheatSheet) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !showCheatSheet && !pendingReset) {
       e.preventDefault()
       e.stopPropagation()
       run()
@@ -84,7 +92,8 @@ export default function App({ onHome }) {
         onSelect={select}
         done={done}
         onRun={run}
-        onReset={confirmReset}
+        onReset={() => setPendingReset('single')}
+        onResetAll={() => setPendingReset('all')}
         showCheatSheet={showCheatSheet}
         onToggleCheatSheet={() => setShowCheatSheet((v) => !v)}
       />
@@ -119,6 +128,18 @@ export default function App({ onHome }) {
             <OutputPanel result={result} />
           </div>
         </main>
+      )}
+      {pendingReset === 'single' && (
+        <ConfirmDialog title={`Reset this ${noun}?`} confirmLabel="Reset single" onConfirm={confirmReset} onCancel={() => setPendingReset(null)}>
+          <p>This puts the starting code back in the editor and deletes the changes you saved for this {noun}.</p>
+          <p>Your other lessons, challenges and ticks are not touched. This cannot be undone.</p>
+        </ConfirmDialog>
+      )}
+      {pendingReset === 'all' && (
+        <ConfirmDialog title="Reset everything?" confirmLabel="Reset all" onConfirm={confirmReset} onCancel={() => setPendingReset(null)}>
+          <p>This puts the starting code back in every lesson, every challenge and the sandbox, and removes all your completion ticks.</p>
+          <p>Everything you have written and finished in this browser is deleted. This cannot be undone.</p>
+        </ConfirmDialog>
       )}
     </div>
   )

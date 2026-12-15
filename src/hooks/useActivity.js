@@ -82,7 +82,16 @@ export function useActivity(items, keys = CHALLENGE_KEYS) {
     setResult(null)
   }, [item, keys, selectedId])
 
-  return { item, index, code, setCode, select, reset, result, setResult, resetCount }
+  // Every item goes back to its starter code. Only the open one needs its state set: the others
+  // read the (now empty) saved copy when they are next opened.
+  const resetAll = useCallback(() => {
+    for (const other of items) removeStore(keys.code(other.id))
+    setCodes({ [selectedId]: item.starterCode })
+    setResetCount((n) => n + 1)
+    setResult(null)
+  }, [items, item, keys, selectedId])
+
+  return { item, index, code, setCode, select, reset, resetAll, result, setResult, resetCount }
 }
 
 const SANDBOX_KEY = 'z80_trainer:sandbox:code'
@@ -144,7 +153,11 @@ export function useProgress() {
       return next
     })
   }, [])
-  return { done, markDone }
+  const clear = useCallback(() => {
+    setDone(new Set())
+    removeStore(DONE_KEY)
+  }, [])
+  return { done, markDone, clear }
 }
 
 const TAB_KEY = 'z80_trainer:tab'

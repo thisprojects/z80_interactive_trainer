@@ -26,16 +26,20 @@ const challenge = {
 describe('NavBar', () => {
   const list = [{ id: 'a', title: 'Alpha' }, { id: 'b', title: 'Beta' }]
   it('lists challenges and reports changes and clicks', async () => {
-    const onSelect = vi.fn(); const onRun = vi.fn(); const onReset = vi.fn()
-    render(<NavBar items={list} selectedId="a" onSelect={onSelect} onRun={onRun} onReset={onReset} />)
+    const onSelect = vi.fn(); const onRun = vi.fn(); const onReset = vi.fn(); const onResetAll = vi.fn()
+    render(<NavBar items={list} selectedId="a" onSelect={onSelect} onRun={onRun} onReset={onReset} onResetAll={onResetAll} />)
     await userEvent.click(screen.getByRole('button', { name: /Select challenge/ }))
     expect(screen.getByRole('option', { name: '1. Alpha' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('option', { name: '2. Beta' }))
     expect(onSelect).toHaveBeenCalledWith('b')
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Reset/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reset single' }))
     expect(onRun).toHaveBeenCalled()
     expect(onReset).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /^Reset/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reset all' }))
+    expect(onResetAll).toHaveBeenCalled()
   })
 })
 

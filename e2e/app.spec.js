@@ -4,6 +4,13 @@ import lessons from '../src/data/lessons.js'
 import solutions, { challengeSolutions } from '../src/data/solutions.js'
 import { setCode, run, results, choose, editor, menu, openChallenges, openLessons } from './helpers.js'
 
+// Reset opens a menu, then a pop-up: pick "Reset single" and confirm it.
+async function resetSingle(page) {
+  await page.getByRole('button', { name: /^Reset/ }).click()
+  await page.getByRole('menuitem', { name: 'Reset single' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reset single' }).click()
+}
+
 // Most tests below exercise the challenges, so start on that tab. The lessons have their own section.
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -308,11 +315,10 @@ test.describe('saving', () => {
   })
 
   test('Reset empties the editor even when clicked immediately after typing', async ({ page }) => {
-    page.on('dialog', (d) => d.accept())
     await editor(page).click()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.insertText('        ORG 0x8000\n        NOP ; fast scribble\n')
-    await page.getByRole('button', { name: 'Reset' }).click() // no pause on purpose
+    await resetSingle(page) // no pause on purpose
     // Without remounting the editor, the old text lingered for ~1s after Reset, so the default
     // auto-retry hid it. Demand the update almost immediately instead.
     await expect(editor(page)).not.toContainText('fast scribble', { timeout: 250 })
@@ -321,10 +327,11 @@ test.describe('saving', () => {
     await expect(results(page)).toContainText('Some tests failed.')
   })
 
-  test('Reset keeps the work when its question is declined', async ({ page }) => {
-    page.on('dialog', (d) => d.dismiss())
+  test('Reset keeps the work when its pop-up is cancelled', async ({ page }) => {
     await setCode(page, '        ORG 0x8000\n        NOP ; keep me\n        HALT\n')
-    await page.getByRole('button', { name: 'Reset' }).click()
+    await page.getByRole('button', { name: /^Reset/ }).click()
+    await page.getByRole('menuitem', { name: 'Reset single' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
     await expect(editor(page)).toContainText('keep me')
   })
 
@@ -362,10 +369,25 @@ test.describe('saving', () => {
     }
   })
 
+  test('Reset all restores every lesson and challenge and clears the ticks', async ({ page }) => {
+    await setCode(page, '        ORG 0x8000\n        NOP ; challenge scribble\n        HALT\n')
+    await openLessons(page)
+    await choose(page, 'adding')
+    await setCode(page, '        ORG 0x8000\n        NOP ; lesson scribble\n        HALT\n')
+    await page.getByRole('button', { name: /^Reset/ }).click()
+    await page.getByRole('menuitem', { name: 'Reset all' }).click()
+    await expect(page.getByRole('alertdialog')).toContainText('every lesson, every challenge and the sandbox')
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset all' }).click()
+    await expect(editor(page)).not.toContainText('lesson scribble')
+    await openChallenges(page)
+    await expect(editor(page)).not.toContainText('challenge scribble')
+    await page.reload()
+    await expect(editor(page)).not.toContainText('challenge scribble')
+  })
+
   test('Reset restores the starter code and forgets the saved copy', async ({ page }) => {
-    page.on('dialog', (d) => d.accept())
     await setCode(page, '        ORG 0x8000\n        NOP ; scribble\n        HALT\n')
-    await page.getByRole('button', { name: 'Reset' }).click()
+    await resetSingle(page)
     await expect(editor(page)).not.toContainText('scribble')
     await expect(editor(page)).toContainText('your code here')
     await page.reload()

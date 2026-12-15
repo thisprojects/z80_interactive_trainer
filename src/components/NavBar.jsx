@@ -1,9 +1,59 @@
+import { useEffect, useRef, useState } from 'react'
 import ItemMenu from './ItemMenu.jsx'
 
 const TAB_LABELS = { learn: 'Learn', challenges: 'Challenges', sandbox: 'Sandbox' }
 
+// The Reset button. It opens a small menu underneath with the two kinds of reset, and the
+// page then asks for confirmation before anything is deleted.
+function ResetMenu({ onReset, onResetAll }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (e) => {
+      if (!root.current?.contains(e.target)) setOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  const choose = (action) => {
+    setOpen(false)
+    action()
+  }
+  const itemClass = 'block w-full cursor-pointer px-3 py-1.5 text-left text-sm text-slate-200 hover:bg-slate-700'
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="cursor-pointer rounded border border-slate-600 px-3 py-1 text-sm text-slate-200 hover:bg-slate-800"
+      >
+        Reset <span aria-hidden="true" className="text-slate-400">▾</span>
+      </button>
+      {open && (
+        <div role="menu" aria-label="Reset" className="absolute right-0 top-full z-50 mt-1 w-40 rounded border border-slate-600 bg-slate-800 py-1 shadow-xl">
+          <button type="button" role="menuitem" onClick={() => choose(onReset)} className={itemClass}>Reset single</button>
+          <button type="button" role="menuitem" onClick={() => choose(onResetAll)} className={itemClass}>Reset all</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function NavBar({
-  tab = 'challenges', onTabChange, items, selectedId, onSelect, done, onRun, onReset,
+  tab = 'challenges', onTabChange, items, selectedId, onSelect, done, onRun, onReset, onResetAll,
   showCheatSheet = false, onToggleCheatSheet, onHome,
 }) {
   return (
@@ -61,13 +111,7 @@ export default function NavBar({
         )}
         {!showCheatSheet && (
           <>
-            <button
-              type="button"
-              onClick={onReset}
-              className="cursor-pointer rounded border border-slate-600 px-3 py-1 text-sm text-slate-200 hover:bg-slate-800"
-            >
-              Reset
-            </button>
+            <ResetMenu onReset={onReset} onResetAll={onResetAll} />
             <button
               type="button"
               onClick={onRun}
