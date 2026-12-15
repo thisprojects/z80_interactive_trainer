@@ -165,7 +165,7 @@ msg:    DB "Hello, Z80!",0`,
     id: 'block-copy',
     title: 'Copying blocks of memory',
     module: 'Arrays and strings',
-    intro: '`LDIR` copies a whole block in one instruction.',
+    intro: '`LDIR` ("load, increment, repeat") copies a whole block in one instruction.',
     content: [
       { type: 'text', text: 'Copying memory byte by byte with a loop works, but the Z80 has a block instruction that does it all. Set `HL` to the source address, `DE` to the destination and `BC` to the number of bytes, then `LDIR` ("load, increment, repeat") copies them all, leaving BC at 0. In the example, `DS 3` ("define space") reserves three bytes, each holding 0.' },
       {

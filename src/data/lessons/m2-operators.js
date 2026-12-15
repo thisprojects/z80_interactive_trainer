@@ -196,7 +196,7 @@ export default [
       {
         type: 'table',
         head: ['Instruction', 'Effect', 'Use it to'],
-        rows: [['AND x', '1 only where both are 1', 'keep some bits, clear the rest'], ['OR x', '1 where either is 1', 'switch bits on'], ['XOR x', '1 where they differ', 'toggle bits'], ['CPL', 'flips every bit of A', 'invert']],
+        rows: [['AND x (logical AND)', '1 only where both are 1', 'keep some bits, clear the rest'], ['OR x (logical OR)', '1 where either is 1', 'switch bits on'], ['XOR x (exclusive OR)', '1 where they differ', 'toggle bits'], ['CPL (complement)', 'flips every bit of A', 'invert']],
       },
       {
         type: 'code',
@@ -208,7 +208,7 @@ export default [
         CPL             ; flip everything:      01110111
         HALT`,
       },
-      { type: 'tip', text: '`XOR A` makes A zero (every bit differs from itself), which is the usual quick way to clear it. `AND x` ("logical AND"), `OR x` ("logical OR") and `XOR x` ("exclusive OR") only ever work on A.' },
+      { type: 'tip', text: '`XOR A` makes A zero (every bit differs from itself), which is the usual quick way to clear it. `AND x`, `OR x` and `XOR x` only ever work on A.' },
     ],
     task: ['Register A holds a byte.', 'Keep only its low four bits (clear the high four).', 'Then switch bit 7 on, and finally flip every bit. Leave the result in A.'],
     starterCode: startWith('A contains a byte'),
@@ -387,7 +387,7 @@ export default [
     id: 'rotate-carry',
     title: 'Rotating through the Carry flag',
     module: 'Arithmetic and bits',
-    intro: '`RL` and `RR` rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
+    intro: '`RL` ("rotate left") and `RR` ("rotate right") rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
     content: [
       { type: 'text', text: '`RL r` ("rotate left through carry") puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right through carry") does the same the other way.\n`RLA` and `RRA` ("rotate left accumulator" and "rotate right accumulator") are the one-byte versions for A. Carry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
       { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
