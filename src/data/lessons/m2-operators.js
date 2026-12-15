@@ -469,16 +469,16 @@ export default [
     intro: '`RLA` ("rotate left accumulator") and `RRA` ("rotate right accumulator") rotate A through the Carry flag, which acts as a ninth bit.',
     content: [
       { type: 'text', text: '`RLCA` sends the top bit of A round to the bottom. `RLA` sends it into the Carry flag instead, and brings the old Carry in at the bottom. So A and Carry form a ring of nine bits, and `RLA` turns the ring one place left. `RRA` turns it one place right.' },
+      { type: 'text', text: 'The Carry that comes in is whatever the instruction before left there. `ADD` sets Carry when the sum passes 255, so Carry holds the ninth bit of the sum. `RRA` then shifts all nine bits right, which halves the whole sum. `SRL A` would lose the ninth bit.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,200
-        ADD A,100       ; 300: A = 44 and Carry = 1
-        RLA             ; A = 89: Carry came in, a 0 went out
-        RRA             ; A = 44 and Carry = 1 again
+        ADD A,100       ; 300 does not fit: A = 44 and Carry = 1
+        RRA             ; Carry comes in at the top: A = 150 = 300 / 2
+        RLA             ; and back again: A = 44 and Carry = 1
         HALT`,
       },
-      { type: 'tip', text: 'After `ADD`, Carry is the ninth bit of the sum. So `RRA` shifts the whole nine-bit sum right, where `SRL A` would lose the ninth bit.' },
     ],
     task: ['Register A holds a number from 0 to 255.', 'Add 99 to it, then halve the whole sum, rounding down.', 'Leave the answer in register A.'],
     starterCode: startWith('A contains a number from 0 to 255', 'leave (A + 99) / 2 in A'),
