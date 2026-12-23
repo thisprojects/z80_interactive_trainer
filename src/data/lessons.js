@@ -12,12 +12,13 @@ import operators from './lessons/m2-operators.js'
 import io from './lessons/m3-io.js'
 import memory from './lessons/m4-memory.js'
 import control from './lessons/m5-control.js'
+import signed from './lessons/m5b-signed.js'
 import loops from './lessons/m6-loops.js'
 import arrays from './lessons/m7-arrays.js'
 import subroutines from './lessons/m8-subroutines.js'
 import structures from './lessons/m9-structures.js'
 import timing from './lessons/m13-timing.js'
 
-const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...timing]
+const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...timing, ...signed]
 
 export default lessons

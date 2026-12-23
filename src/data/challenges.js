@@ -1162,7 +1162,7 @@ next:   XOR (HL)
     task: ['A holds a seven-bit character, 0 to 127.', 'Set bit 7 if that is needed to make the number of 1 bits in A even. Otherwise leave A alone.'],
     explanation: 'The receiver counts the 1 bits. An odd count means a bit was damaged on the way.',
     starterCode: '        ORG 0x8000\n\n        ; A = character\n\n        HALT\n',
-    uses: ['signed-overflow', 'bit-twiddle'],
+    uses: ['parity', 'bit-twiddle'],
     hints: [
       { title: 'Hint 1', body: 'You do not have to count the bits: a flag already knows whether the count is even.' },
       { title: 'Hint 2', body: 'After OR A, JP PE jumps when A has an even number of 1 bits.' },

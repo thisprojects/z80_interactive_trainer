@@ -7,15 +7,16 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 The modules run in this order, and a lesson may use anything taught before it:
 
 1. Values and registers: `LD`, copying, bits and bytes, number forms.
-2. Arithmetic and bits: add, subtract, bytes and negative numbers (wraparound, `NEG`), increment, shifts (`SLA`/`SRL`, `SRA` for signed numbers), masks, `SET`/`RES`, 16-bit values, carry, one lesson for each pair of rotates (`RLCA`/`RRCA`, `RLC`/`RRC`, `RLA`/`RRA`, `RL`/`RR`), `SBC HL`.
+2. Arithmetic and bits: add, subtract, increment, shifts (`SLA`/`SRL`), masks, `SET`/`RES`, 16-bit values, carry, one lesson for each pair of rotates (`RLCA`/`RRCA`, `RLC`/`RRC`, `RLA`/`RRA`, `RL`/`RR`), `SBC HL`.
 3. Printing to the screen: opening the screen (`CALL 0x1601`), `RST 0x10` for characters and newlines, and the ROM number printer (`CALL 0x2D2B`, `CALL 0x2DE3`).
 4. Memory and data types: addresses, pointers, arrays, words, 32-bit sums with `ADD`/`ADC HL`, `EQU`, instructions as bytes, the Spectrum memory map, lengths with `$`.
-5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions, signed overflow, signed comparison, sign extension, parity.
+5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions, parity.
 6. Loops: counters, `DJNZ`, while loops, accumulating, nesting, which instructions set flags (16-bit counts), shift-and-add multiplying, counting bits, binary division, hex digits, decimal arithmetic (`DAA`), multi-byte BCD, `RLD`/`RRD`.
 7. Arrays and strings: looping over arrays, strings, `LDIR`, `CPIR`, maximum and minimum, checksums, sorting, removing duplicates, comparing strings, text to number, `LDI`/`CPI`.
 8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, `EX DE,HL`, `EXX`, data after a `CALL` with `EX (SP),HL`, documenting routines, the stack pointer.
 9. Data structures: records, `IX`, stepping `IX` through a list of records, parameters on the stack, lookup tables, jump tables (`JP (HL)`), linked lists and queues (walking, removing, joining).
 10. Time and interrupts: T-states, the FRAMES counter, your own handler in interrupt mode 2.
+11. Signed numbers: bytes and negative numbers (wraparound, `NEG`), halving with `SRA`, signed overflow, signed comparison, sign extension.
 
 Custom handlers need interrupt mode 2: in mode 1, and for the `RST` vectors, a real Spectrum has ROM at those addresses.
 

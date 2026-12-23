@@ -1,4 +1,4 @@
-import { START, startWith, hints } from './helpers.js'
+import { startWith, hints } from './helpers.js'
 
 export default [
   {
@@ -70,45 +70,6 @@ export default [
       { name: '50 - 49 - 1', setup: { registers: { A: 50, B: 49 } }, expect: { registers: { A: 0 } } },
       { name: '200 - 100 - 1', setup: { registers: { A: 200, B: 100 } }, expect: { registers: { A: 99 } } },
     ],
-  },
-  {
-    id: 'wraparound',
-    title: 'Bytes, wraparound and negative numbers',
-    module: 'Arithmetic and bits',
-    intro: 'A byte can also stand for a negative number, and counting past either end of its range wraps round.',
-    content: [
-      { type: 'text', text: 'The processor can read a byte in two ways. As unsigned numbers they mean 0 to 255. As signed numbers they are divided exactly in half: 128 values for zero and the positive numbers (0 to 127), and 128 values for the negative numbers (-128 to -1).' },
-      { type: 'text', text: 'Think of the 256 values as a circle, like a clock face. Start at 0 and count up to 127: those are the positive numbers. One more step and you land on 128, which signed arithmetic reads as -128, the most negative number. Keep counting up through 129, 130 ... 254, 255 and the signed meaning climbs from -127 back towards -1. One more step after 255 and you are back at 0.' },
-      { type: 'text', text: 'That last step is called wraparound, like a car odometer rolling over. It is normal behaviour, not an error.' },
-      {
-        type: 'table',
-        head: ['Written as', 'Same byte as', 'Meaning if signed'],
-        rows: [['-1', '255  0xFF', '-1'], ['-2', '254  0xFE', '-2'], ['-128', '128  0x80', '-128'], ['127', '127  0x7F', '127']],
-      },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,-1         ; the assembler turns -1 into 255
-        LD B,255        ; exactly the same byte
-        LD C,-100       ; 156
-        LD A,5
-        NEG             ; A = 0 - A = -5, which is the byte 251
-        HALT`,
-      },
-      { type: 'text', text: '`NEG` ("negate") negates A: it turns 5 into -5 (251) and -5 back into 5. It is the quick way to change a number\'s sign.' },
-    ],
-    task: ['Put -3 in register A.', 'Put -128 in register B.', 'Put the same byte as 200 in register C, but write it as a negative number.'],
-    starterCode: START,
-    hints: hints(
-      ['LD accepts a negative number directly, for example LD A,-1.', 'A byte of 200 is 256 - 200 = 56 below the top of the range.'],
-      '-3 is 253, -128 is 128, and 200 written negatively is -56.',
-      `        ORG 0x8000
-        LD A,-3         ; 253
-        LD B,-128       ; 128
-        LD C,-56        ; 200
-        HALT`,
-    ),
-    tests: [{ name: 'A = 253, B = 128, C = 200', expect: { registers: { A: 253, B: 128, C: 200 } } }],
   },
   {
     id: 'inc-dec',
@@ -184,44 +145,6 @@ export default [
       { name: 'A = 5', setup: { registers: { A: 5 } }, expect: { registers: { A: 40, B: 1 } } },
       { name: 'A = 31', setup: { registers: { A: 31 } }, expect: { registers: { A: 248, B: 7 } } },
       { name: 'A = 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0, B: 0 } } },
-    ],
-  },
-  {
-    id: 'signed-halving',
-    title: 'Halving signed numbers: SRA',
-    module: 'Arithmetic and bits',
-    intro: '`SRA r` ("shift right arithmetic") halves a signed number and keeps its sign.',
-    content: [
-      { type: 'text', text: '`SRL` fills the top bit with 0. That would turn a negative number into a positive one, because the top bit of a signed byte is its sign. `SRA r` copies the top bit back in instead, so the sign stays.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,-8         ; %11111000
-        SRA A           ; -4 = %11111100: the sign is kept
-        LD B,-8
-        SRL B           ; 124 = %01111100: the sign is lost
-        HALT`,
-      },
-      { type: 'text', text: 'As with `SRL`, the bit that falls off goes into Carry. A shift cannot divide exactly when there is a remainder. `SRA` rounds down, towards minus infinity, so -7 becomes -4 and not -3.' },
-      { type: 'tip', text: 'There is no separate left version. `SLA` already doubles a signed number correctly, as long as the answer still fits in a byte.' },
-    ],
-    task: ['Register A holds a signed number.', 'Divide it by 8, rounding down, and leave the answer in A.'],
-    starterCode: startWith('A contains a signed number'),
-    hints: hints(
-      ['Which of the two right shifts keeps the sign of a negative number?', 'Each shift right divides by 2, so dividing by 8 takes three of them.'],
-      'SRA three times.',
-      `        ORG 0x8000
-        SRA A           ; A / 2
-        SRA A           ; A / 4
-        SRA A           ; A / 8, rounded down
-        HALT`,
-    ),
-    tests: [
-      { name: '100 becomes 12', setup: { registers: { A: 100 } }, expect: { registers: { A: 12 } } },
-      { name: '-128 becomes -16', setup: { registers: { A: 128 } }, expect: { registers: { A: 240 } } },
-      { name: '-9 rounds down to -2', setup: { registers: { A: 247 } }, expect: { registers: { A: 254 } } },
-      { name: '-1 stays -1', setup: { registers: { A: 255 } }, expect: { registers: { A: 255 } } },
-      { name: '0 stays 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
     ],
   },
   {
@@ -343,7 +266,7 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'A byte only holds 0 to 255. The Carry flag lets you add bigger numbers by working on one byte at a time.',
     content: [
-      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and wrapped. `200 + 100` leaves 44 in A with Carry set.' },
+      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and started again from 0. `200 + 100` leaves 44 in A with Carry set.' },
       { type: 'text', text: 'So you can add big numbers one byte at a time, like carrying a 1 on paper. In `BC`, B is the high byte and C the low byte. Each 1 in the high byte is worth 256, which is one more than a byte can hold.\nSo B = 1 and C = 240 is 1 x 256 + 240 = 496. B = 2 would be 2 x 256 + 240 = 752.' },
       { type: 'text', text: 'Add the low bytes first with `ADD`. Then add the high bytes with `ADC A,x` ("add with carry"), which also adds the Carry.' },
       { type: 'text', text: 'Here is 496 + 288. Each pair of bytes goes through A, and the answer is built up in HL:' },

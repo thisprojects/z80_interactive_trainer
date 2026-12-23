@@ -144,19 +144,19 @@ done:   HALT`,
     intro: '`BIT` tests one bit and sets the Zero flag, so a decision can depend on a single bit.',
     content: [
       { type: 'text', text: '`BIT b,r` looks at bit `b` of a register without changing it. If the bit is 0, the Zero flag is set. If the bit is 1, Zero is clear. So `JR Z` jumps when the bit is off. This is how programs read flags and switches stored in a byte.' },
-      { type: 'text', text: 'Bit 7 is special for signed numbers: it is 1 exactly when the number is negative.' },
+      { type: 'text', text: 'Bit 7 is the top bit of a byte, worth 128. It is 1 for every value from 128 to 255, and 0 for every value below that.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD A,-5
+        LD A,200        ; %11001000
         BIT 7,A         ; is the top bit set?
         JR Z,done       ; zero flag set: bit 7 is 0, so skip
-        LD A,'-'
-        RST 0x10        ; prints -
+        LD A,'*'
+        RST 0x10        ; prints *
 done:   HALT`,
-        prints: '-',
+        prints: '*',
       },
       { type: 'tip', text: '`LD` does not change flags, so you can load a result into a register between the `BIT` and the jump if you need to.' },
     ],
@@ -225,163 +225,12 @@ done:   HALT`,
     ],
   },
   {
-    id: 'overflow',
-    title: 'Signed numbers and overflow',
-    module: 'Control flow',
-    intro: 'Read a byte as -128 to 127 and the Carry flag no longer says when an answer is wrong. The P/V flag does.',
-    content: [
-      { type: 'text', text: 'Add 100 and 100. As unsigned bytes the answer, 200, fits, so Carry stays clear. But 200 is the same pattern of bits as -56, so as signed numbers the answer is wrong. This is called overflow, and after `ADD` or `SUB` the P/V flag reports it. P/V stands for parity/overflow: one flag with more than one job.' },
-      { type: 'text', text: '`JP PE,label` jumps if there was overflow and `JP PO,label` jumps if there was none. These two conditions work with `JP` but not with `JR`.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        LD A,100
-        ADD A,100       ; signed, the answer does not fit
-        JP PE,bad       ; P/V set: overflow
-        LD A,'Y'
-        JR show
-bad:    LD A,'N'
-show:   RST 0x10        ; prints N
-        HALT`,
-        prints: 'N',
-      },
-      { type: 'tip', text: 'After logic instructions such as `OR A` the same flag means something else: parity. You will meet that soon.' },
-    ],
-    task: ['A and B hold signed numbers from -128 to 127.', 'Add B to A, leaving the answer in A. Set C to 1 if the signed answer is wrong, or 0 if it is right.'],
-    starterCode: startWith('A and B contain signed numbers'),
-    hints: hints(
-      ['Load C with 0 first, then do the ADD.', 'JP PO jumps when there was no overflow, so use it to skip the line that sets C to 1.'],
-      'Assume it is right, and change C only on overflow.',
-      `        ORG 0x8000
-        LD C,0
-        ADD A,B
-        JP PO,done      ; no overflow
-        LD C,1
-done:   HALT`,
-    ),
-    tests: [
-      { name: '5 + 3', setup: { registers: { A: 5, B: 3 } }, expect: { registers: { A: 8, C: 0 } } },
-      { name: '100 + 100', setup: { registers: { A: 100, B: 100 } }, expect: { registers: { A: 200, C: 1 } } },
-      { name: '-100 + -100', setup: { registers: { A: 156, B: 156 } }, expect: { registers: { A: 56, C: 1 } } },
-      { name: '100 + -100', setup: { registers: { A: 100, B: 156 } }, expect: { registers: { A: 0, C: 0 } } },
-    ],
-  },
-  {
-    id: 'signed-overflow',
-    title: 'Comparing signed numbers',
-    module: 'Control flow',
-    intro: 'Is one signed number less than another? Subtract, and see whether the answer is negative.',
-    content: [
-      { type: 'text', text: 'To find out whether A is less than B, subtract B from A and see whether the answer is negative. For example, 3 - 5 = -2, which is negative, so 3 is less than 5.' },
-      { type: 'text', text: 'After `SUB`, `JP M,label` jumps if the answer was negative (M for "minus"), and `JP P,label` jumps if it was zero or positive (P for "plus"). Like `JP PE`, these work with `JP` but not with `JR`.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        LD A,-3
-        SUB 5           ; -3 - 5 = -8
-        JP M,less       ; negative, so -3 is less than 5
-        LD A,'N'
-        JR show
-less:   LD A,'Y'
-show:   RST 0x10        ; prints Y
-        HALT`,
-        prints: 'Y',
-      },
-      { type: 'text', text: 'Why not use `JR C`, as for unsigned numbers? Carry compares bytes as unsigned numbers. It reads -3 as 253, so it would say -3 is bigger than 5.' },
-      { type: 'text', text: 'There is one catch. If the true answer does not fit between -128 and 127, the subtraction overflows and the sign comes out backwards. -100 - 100 should be -200, but the byte left behind is 56, which looks positive. So check for overflow with `JP PO`, and if there was some, use `XOR 0x80` to flip bit 7 and put the sign right.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        LD A,-100
-        SUB 100         ; overflows: A = 56, which looks positive
-        JP PO,sign_ok   ; no overflow: leave the sign alone
-        XOR 0x80        ; overflow: flip the sign
-sign_ok:
-        JP M,less
-        LD A,'N'
-        JR show
-less:   LD A,'Y'
-show:   RST 0x10        ; prints Y
-        HALT`,
-        prints: 'Y',
-      },
-    ],
-    task: ['A and B hold signed numbers from -128 to 127. C is 0 to start with.', 'If A is less than B, put 1 in C. Otherwise leave C alone.'],
-    starterCode: startWith('C starts at 0, A and B contain signed numbers'),
-    hints: hints(
-      ['CP B followed by JR C compares unsigned numbers, which is wrong for negative ones.', 'Subtract B from A, then use JP PO to skip the correction. If there was overflow, XOR 0x80 turns the sign round.', 'After that, JP P means A was not less than B.'],
-      'Subtract, correct the sign if there was overflow, then test it.',
-      `        ORG 0x8000
-        SUB B
-        JP PO,sign_ok   ; no overflow: the sign is right
-        XOR 0x80        ; overflow: flip the sign
-sign_ok:
-        JP P,done       ; plus: A was not less than B
-        LD C,1
-done:   HALT`,
-    ),
-    tests: [
-      { name: '5 < 10', setup: { registers: { C: 0, A: 5, B: 10 } }, expect: { registers: { C: 1 } } },
-      { name: '-5 < 3', setup: { registers: { C: 0, A: 251, B: 3 } }, expect: { registers: { C: 1 } } },
-      { name: '3 is not below -5', setup: { registers: { C: 0, A: 3, B: 251 } }, expect: { registers: { C: 0 } } },
-      { name: '-100 < 100', setup: { registers: { C: 0, A: 156, B: 100 } }, expect: { registers: { C: 1 } } },
-      { name: '100 is not below -100', setup: { registers: { C: 0, A: 100, B: 156 } }, expect: { registers: { C: 0 } } },
-      { name: 'equal', setup: { registers: { C: 0, A: 7, B: 7 } }, expect: { registers: { C: 0 } } },
-    ],
-  },
-  {
-    id: 'sign-extend',
-    title: 'Widening a signed byte: SBC A,A',
-    module: 'Control flow',
-    intro: 'A signed byte needs care when you turn it into a 16-bit number.',
-    content: [
-      { type: 'text', text: 'The byte for -5 is 251. Put it in L with H = 0 and HL holds 251, not -5. As a 16-bit number -5 is `0xFFFB`: the high byte must be 255 for a negative number and 0 for a positive one. Filling the high byte this way is called sign extension.' },
-      { type: 'text', text: '`SBC A,x` subtracts `x` and also the Carry flag from A. `SBC A,A` is A minus A minus Carry, so it leaves 0 if Carry was clear and 255 if it was set. `RLA` first puts the sign bit (bit 7) into Carry.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,-5         ; 251
-        LD L,A          ; low byte of the answer
-        RLA             ; the sign bit goes into Carry
-        SBC A,A         ; 0 if positive, 255 if negative
-        LD H,A          ; HL = 0xFFFB, which is -5
-        HALT`,
-      },
-      { type: 'tip', text: '`SBC A,A` works for any flag you can get into Carry. It is the usual way to make a byte that is all ones or all zeros.' },
-    ],
-    task: ['HL holds a 16-bit number and B a signed byte.', 'Add B to HL, so that a negative B makes HL smaller.'],
-    starterCode: startWith('HL holds a number, B a signed byte'),
-    hints: hints(
-      ['ADD HL,DE needs B widened to 16 bits in DE first.', 'E is B. Make D from the sign bit of B with RLA and SBC A,A.'],
-      'Widen B into DE, then add.',
-      `        ORG 0x8000
-        LD E,B
-        LD A,B
-        RLA             ; sign bit into Carry
-        SBC A,A         ; 0 or 255
-        LD D,A
-        ADD HL,DE
-        HALT`,
-    ),
-    tests: [[1000, 5, 1005], [1000, 251, 995], [100, 128, 65508], [300, 127, 427]].map(([hl, b, sum]) => ({
-      name: `${hl} and byte ${b}`,
-      setup: { registers: { HL: hl, BC: b << 8 } },
-      expect: { registers: { HL: sum } },
-    })),
-  },
-  {
     id: 'parity',
     title: 'Parity: an even or odd number of 1 bits',
     module: 'Control flow',
     intro: 'After a logic instruction the P/V flag says whether the number of 1 bits is even.',
     content: [
-      { type: 'text', text: 'After `AND`, `OR` or `XOR` the P/V flag is set when the result has an even number of 1 bits. `JP PE` ("parity even") jumps then, and `JP PO` ("parity odd") jumps when the count is odd. `OR A` tests A without changing it.' },
+      { type: 'text', text: 'P/V is another flag. After `AND`, `OR` or `XOR` it is set when the result has an even number of 1 bits. `JP PE` ("parity even") jumps then, and `JP PO` ("parity odd") jumps when the count is odd. These two work with `JP` but not with `JR`. `OR A` tests A without changing it.' },
       { type: 'text', text: 'Data sent over a noisy line often uses this. The character takes 7 bits and the sender sets the top bit when needed, so that every byte has an even number of 1s. A byte that arrives with an odd number was damaged.' },
       {
         type: 'code',
