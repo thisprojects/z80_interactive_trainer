@@ -20,29 +20,25 @@ skip:   LD B,2
       },
       { type: 'tip', text: 'Every decision and every loop in assembly is built from labels and jumps. The next lessons add a condition to the jump, so it happens only sometimes.' },
     ],
-    task: ['Without moving any lines, add jumps so that the line at three runs first, then one, then two, then the program stops.', 'A must end as 13.'],
+    task: ['Add one jump so that `LD A,99` never runs.', 'A must end as 5.'],
     starterCode: `        ORG 0x8000
+        LD A,5
         ; add a jump here
-one:    ADD A,A
-two:    ADD A,3
-        ; and here
-three:  LD A,5
-        ; and here
+        LD A,99
 done:   HALT
 `,
     hints: hints(
-      ['You need three jumps: to three at the start, to done after two, and back to one after three.', 'JR label goes to the line with that label. Lines with no jump between them run in order.'],
-      'Jump to three, back to one, and finally to done.',
+      ['The example jumps over a line in the same way.', 'Jump to the label done.'],
+      'Jump over the line.',
       `        ORG 0x8000
-        JR three
-one:    ADD A,A
-two:    ADD A,3
+        LD A,5
         JR done
-three:  LD A,5
-        JR one
+        LD A,99
 done:   HALT`,
     ),
-    tests: [{ name: 'runs in the order three, one, two', expect: { registers: { A: 13 } } }],
+    tests: [
+      {"name": "99 is skipped", "expect": {"registers": {"A": 5}}},
+    ],
   },
   {
     id: 'if-equal',

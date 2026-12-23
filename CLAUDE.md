@@ -55,7 +55,7 @@ Readability comes first: a beginner reading a lesson once, top to bottom, must u
 - Examples are complete programs, short enough to take in at once (aim for 20 lines or fewer). Use `fragment: true` only when a whole program would hide the point.
 
 **Task, hints and tests**
-- The task uses this lesson's idea and needs a change of thought from the example: it must not be the example with other data.
+- The task is as simple as the example: the same technique with one small change. The learner is a beginner, so add no extra steps and no new topics.
 - At most three task points. State every input, output, limit and label name the tests rely on.
 - One to three hints, each more concrete than the last, then the spoiler.
 - Tests include the edge cases the lesson warns about (zero, one item, the limit of a comparison).

@@ -1,4 +1,4 @@
-import { START, startWith, startWithScreen, hints } from './helpers.js'
+import { startWith, startWithScreen, hints } from './helpers.js'
 
 export default [
   {
@@ -76,20 +76,19 @@ add_twice:
       },
       { type: 'tip', text: 'To call a subroutine on a different pair of values, move them into the agreed registers first. If you need an earlier result later, park it in a register the subroutine does not use.' },
     ],
-    task: ['A, B, C and D hold four numbers.', 'Write a subroutine called average that leaves the average of A and B, (A + B) / 2 rounded down, in A. A + B and C + D are each at most 255.', 'Use it to find the average of (the average of A and B) and (the average of C and D), leaving the result in A. You must call average at least twice.'],
-    starterCode: startWith('A, B, C and D contain numbers', 'subroutines go after HALT'),
-    requires: { call: { label: 'average', min: 2 } },
+    task: ['A and B hold two numbers that add up to 255 or less.', 'Write a subroutine called `average` that leaves (A + B) / 2, rounded down, in A. Call it once.'],
+    starterCode: `        ORG 0x8000
+
+        ; A and B contain numbers
+        ; subroutines go after HALT
+
+        HALT
+`,
     hints: hints(
-      ['average is an add followed by a halve (a right shift).', 'Call it once for A and B, save the answer in E, then call it for C and D, and finally for the two answers.'],
-      'average(A,B), average(C,D), then average of those.',
+      ['Write it like add_twice in the example: a label, the work, then RET.', 'Add B to A, then halve A with SRL A.'],
+      'Add, halve and return.',
       `        ORG 0x8000
-        CALL average    ; A = average of A and B
-        LD E,A          ; keep it
-        LD A,C
-        LD B,D
-        CALL average    ; A = average of C and D
-        LD B,E
-        CALL average    ; average of the two averages
+        CALL average
         HALT
 
 ; average: A = (A + B) / 2
@@ -98,11 +97,12 @@ average:
         SRL A
         RET`,
     ),
+    requires: {"call": {"label": "average", "min": 1}},
     tests: [
-      { name: '10, 20, 30, 40', setup: { registers: { A: 10, B: 20, C: 30, D: 40 } }, expect: { registers: { A: 25 } } },
-      { name: 'all zero', setup: { registers: { A: 0, B: 0, C: 0, D: 0 } }, expect: { registers: { A: 0 } } },
-      { name: '100, 100, 50, 50', setup: { registers: { A: 100, B: 100, C: 50, D: 50 } }, expect: { registers: { A: 75 } } },
-      { name: 'rounding', setup: { registers: { A: 7, B: 8, C: 9, D: 10 } }, expect: { registers: { A: 8 } } },
+      {"name": "10 and 20", "setup": {"registers": {"A": 10, "B": 20}}, "expect": {"registers": {"A": 15}}},
+      {"name": "0 and 0", "setup": {"registers": {"A": 0, "B": 0}}, "expect": {"registers": {"A": 0}}},
+      {"name": "100 and 101", "setup": {"registers": {"A": 100, "B": 101}}, "expect": {"registers": {"A": 100}}},
+      {"name": "200 and 55", "setup": {"registers": {"A": 200, "B": 55}}, "expect": {"registers": {"A": 127}}},
     ],
   },
   {
@@ -315,39 +315,41 @@ done:   EX (SP),HL      ; HL restored, return address moved on
       },
       { type: 'tip', text: 'Move HL past every byte of the data. Leave it one short and the processor runs a byte of your data as an instruction.' },
     ],
-    task: [
-      'Write a subroutine called total. After each CALL to it comes a count byte, then that many numbers. It returns their sum in A and carries on after the last number. It must not change BC or HL.',
-      'Call it with the numbers 10, 20 and 30 and copy the answer to B. Then call it with 5 and 6, leaving that answer in A.',
-      'Give the first DB line after a CALL the label first, and the other the label second, so that the tests can try other numbers.',
-    ],
-    starterCode: startWith('CALL total, then a labelled DB count,numbers...'),
-    requires: { call: { label: 'total', min: 2 } },
+    task: ['Use the `say` subroutine from the example to print `I love Z80`.', 'Call it twice: first with `"I love "`, then with `"Z80"`.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; CALL say, with the text on the next line
+        ; write say after HALT
+
+        HALT
+`,
     hints: hints(
-      ['The first call is followed by first: DB 3,10,20,30 and the second by second: DB 2,5,6.', 'Start with EX (SP),HL, read the count into B, step HL on, and add (HL) that many times.', 'B is your loop counter, so PUSH BC after the first EX (SP),HL and POP BC before the second.'],
-      'Swap, save BC, add up, restore BC, swap back.',
+      ['Copy the say subroutine from the example. Only the text changes.', 'Put a DB line with the text and a 0 straight after each CALL.'],
+      'The example with new text.',
       `        ORG 0x8000
-        CALL total
-first:  DB 3,10,20,30
-        LD B,A          ; first answer
-        CALL total
-second: DB 2,5,6
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        CALL say
+        DB "I love ",0
+        CALL say
+        DB "Z80",0
         HALT
 
-total:  EX (SP),HL      ; HL = the count byte
-        PUSH BC
-        LD B,(HL)
+say:    EX (SP),HL      ; HL = where the text starts
+next:   LD A,(HL)
         INC HL
-        XOR A
-more:   ADD A,(HL)
-        INC HL          ; ends just past the last number
-        DJNZ more
-        POP BC
-        EX (SP),HL
+        OR A
+        JR Z,done
+        RST 0x10
+        JR next
+done:   EX (SP),HL
         RET`,
     ),
+    requires: {"call": {"label": "say", "min": 2}},
     tests: [
-      { name: '60 and 11', setup: { registers: { C: 0x5a, HL: 0x1234 } }, expect: { registers: { B: 60, C: 0x5a, A: 11, HL: 0x1234 } } },
-      { name: 'other numbers in the same places; BC and HL kept', setup: { registers: { C: 0xc3, HL: 0xbeef }, memory: { first: [3, 1, 2, 3], second: [2, 100, 50] } }, expect: { registers: { B: 6, C: 0xc3, A: 150, HL: 0xbeef } } },
+      {"name": "I love Z80", "expect": {"output": "I love Z80"}},
     ],
   },
   {
@@ -378,37 +380,37 @@ next:   INC (HL)
 data:   DB 10,20,30`,
       },
     ],
-    task: ['Write a subroutine called mask: it keeps, in each of B bytes starting at HL, only the bits that are set in C (B at least 1).', 'It must leave HL, B and C as it found them. Keep your working values in registers and on the stack.', 'Use it on the 4 bytes at 0x9000, keeping the low four bits of each.'],
-    starterCode: START,
+    task: ['Write a subroutine called `dec_all` that takes 1 from each byte in a list. HL is the first byte and B the count.', 'Use it on a list called `data` holding 10, 20 and 30.'],
+    starterCode: `        ORG 0x8000
+
+        ; your code here
+
+        HALT
+`,
     hints: hints(
-      ['Push HL and BC at the start of the routine and pop them in reverse order at the end.', 'For each byte: LD A,(HL), then AND C, then LD (HL),A.'],
-      'Save, loop, restore.',
+      ['Change inc_all from the example.', 'DEC (HL) takes 1 from the byte at HL.'],
+      'The example with DEC in place of INC.',
       `        ORG 0x8000
-        LD HL,0x9000
-        LD B,4
-        LD C,0x0F
-        CALL mask
+        LD HL,data
+        LD B,3
+        CALL dec_all
         HALT
 
-; mask: keep only the bits set in C, in B bytes at HL
-; Changes: A and flags
-mask:   PUSH BC
-        PUSH HL
-next:   LD A,(HL)
-        AND C
-        LD (HL),A
+; dec_all: take 1 from each byte in a list
+; Input:   HL = first byte, B = count (at least 1)
+; Changes: B, HL, flags
+dec_all:
+next:   DEC (HL)
         INC HL
         DJNZ next
-        POP HL
-        POP BC
-        RET`,
+        RET
+data:   DB 10,20,30`,
     ),
-    requires: { call: { label: 'mask', min: 1 } },
-    tests: [[0x12, 0x34, 0x56, 0x78], [0xff, 0xf0, 0x0f, 0]].map((bytes, i) => ({
-      name: `set ${i + 1}`,
-      setup: { memory: { 0x9000: bytes } },
-      expect: { memory: { 0x9000: bytes.map((b) => b & 0x0f) }, registers: { HL: 0x9000, B: 4, C: 0x0f } },
-    })),
+    requires: {"call": {"label": "dec_all", "min": 1}},
+    tests: [
+      {"name": "each one less", "expect": {"memory": {"data": [9, 19, 29]}}},
+      {"name": "other numbers", "setup": {"memory": {"data": [1, 100, 255]}}, "expect": {"memory": {"data": [0, 99, 254]}}},
+    ],
   },
   {
     id: 'stack-pointer',
@@ -433,40 +435,39 @@ saved:  DW 0`,
       },
       { type: 'tip', text: 'On a Spectrum SP starts wherever BASIC left it. A program that moves it must put it back before its final `RET`.' },
     ],
-    task: ['The starter code calls level1, which calls level2, which calls level3.', 'When level3 runs, go straight back to the line labelled back without running the rest of level1 or level2. SP must end as it started.'],
+    task: ['Make `inner` go straight back to the line labelled `back`, so that `INC C` never runs.', 'Save SP before the `CALL`, and restore it in `inner`.'],
     starterCode: `        ORG 0x8000
         LD C,0
-        CALL level1
+        ; save SP here
+        CALL outer
 back:   HALT
 
-level1: CALL level2
+outer:  CALL inner
         INC C           ; must not run
         RET
-level2: CALL level3
-        INC C           ; must not run
+inner:  ; restore SP and jump back
         RET
-level3: RET
+saved:  DW 0
 `,
     hints: hints(
-      ['Store SP before CALL level1, somewhere you reserve with DW.', 'In level3, reload SP from there and jump to back.'],
-      'Save before, restore inside, jump out.',
+      ['The example does the same thing.', 'Use LD (saved),SP before the CALL. In inner, use LD SP,(saved) then JR back.'],
+      'Save, restore and jump.',
       `        ORG 0x8000
         LD C,0
         LD (saved),SP
-        CALL level1
+        CALL outer
 back:   HALT
 
-level1: CALL level2
-        INC C
+outer:  CALL inner
+        INC C           ; must not run
         RET
-level2: CALL level3
-        INC C
-        RET
-level3: LD SP,(saved)
+inner:  LD SP,(saved)
         JR back
 saved:  DW 0`,
     ),
-    requires: { call: { label: 'level3', min: 1 } },
-    tests: [{ name: 'straight back', expect: { registers: { C: 0, SP: 0xf000 } } }],
+    requires: {"call": {"label": "inner", "min": 1}},
+    tests: [
+      {"name": "straight back", "expect": {"registers": {"C": 0, "SP": 61440}}},
+    ],
   },
 ]

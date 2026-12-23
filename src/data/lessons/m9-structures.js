@@ -318,35 +318,40 @@ case2:  LD A,'2'
       { type: 'tip', text: 'Despite the brackets, `JP (HL)` does not read memory. It jumps to the address that is in HL.' },
       { type: 'tip', text: 'An index past the end of a jump table sends the processor to whatever address those bytes happen to make. Unless you are sure of the number, check it first: with three cases, `CP 3` then `JR NC,bad`.' },
     ],
-    task: ['A holds a character. The letter a puts 10 in B, b puts 20 and c puts 30, each through a jump table.', 'Any other character puts 0 in B.'],
-    starterCode: startWith('A holds a character'),
+    task: ['A holds 0, 1 or 2. Use a jump table to put 10, 20 or 30 in B.'],
+    starterCode: `        ORG 0x8000
+
+        ; A holds 0, 1 or 2
+
+        HALT
+`,
     hints: hints(
-      ['SUB \'a\' turns the three letters into 0, 1 and 2.', 'CP 3 then JR NC catches everything else, including characters below a.', 'Put 0 in B before you start, then jump through the table as the example does.'],
-      'Turn the letter into an index, check it, then jump.',
+      ['Use the jump table from the example. Only the code at the three labels changes.', 'Each case loads B and then stops with HALT.'],
+      'The example, with each case loading B.',
       `        ORG 0x8000
-        LD B,0
-        SUB 'a'
-        CP 3
-        JR NC,done      ; not a, b or c
         LD HL,table
         LD E,A
         LD D,0
         ADD HL,DE
-        ADD HL,DE
+        ADD HL,DE       ; two bytes for each entry
         LD E,(HL)
         INC HL
         LD D,(HL)
         EX DE,HL
         JP (HL)
-table:  DW ten,twenty,thirty
-ten:    LD B,10
+table:  DW case0,case1,case2
+case0:  LD B,10
         HALT
-twenty: LD B,20
+case1:  LD B,20
         HALT
-thirty: LD B,30
-done:   HALT`,
+case2:  LD B,30
+        HALT`,
     ),
-    tests: [['a', 10], ['b', 20], ['c', 30], ['d', 0], ['0', 0]].map(([key, b]) => ({ name: key, setup: { registers: { A: key.charCodeAt(0) } }, expect: { registers: { B: b } } })),
+    tests: [
+      {"name": "case 0", "setup": {"registers": {"A": 0}}, "expect": {"registers": {"B": 10}}},
+      {"name": "case 1", "setup": {"registers": {"A": 1}}, "expect": {"registers": {"B": 20}}},
+      {"name": "case 2", "setup": {"registers": {"A": 2}}, "expect": {"registers": {"B": 30}}},
+    ],
   },
   {
     id: 'linked-queue',
@@ -386,78 +391,52 @@ job_c:      DW 0        ; 0: nothing follows
       },
       { type: 'text', text: 'The program above only reads the queue. Removing the front item takes three steps:\n1. Read the link stored in the front node.\n2. Store that link in `queue_head`, so the second node is now the front.\n3. If the link was 0, the queue is now empty, so store 0 in `queue_tail` too.\n`LD (queue_head),DE` stores a pair at a label.' },
     ],
-    task: [
-      'Write a subroutine called dequeue. It removes the front job and returns its number in A. If the queue is empty it returns 0.',
-      'Call it four times and store the four answers in the four bytes called served.',
-    ],
+    task: ['The queue holds three jobs. Remove the front one.', 'Do this before the code given, which puts the new front number in A.'],
     starterCode: `        ORG 0x8000
 
-        ; call dequeue four times, storing A in served
+        ; remove the front job here
 
+        LD HL,(queue_head)
+        INC HL
+        INC HL
+        LD A,(HL)       ; A = the number now at the front
         HALT
 
 queue_head: DW job_a    ; the front of the queue
-queue_tail: DW job_c    ; the back of the queue
 job_a:      DW job_b    ; link to the next job
 num_a:      DB 7        ; this job's number
 job_b:      DW job_c
 num_b:      DB 8
 job_c:      DW 0        ; 0: nothing follows
 num_c:      DB 9
-served:     DS 4
 `,
-    requires: { call: { label: 'dequeue', min: 4 } },
     hints: hints(
-      ['Start dequeue by loading HL from queue_head and testing it for 0 with LD A,H and OR L.', 'Read the link into DE, then one more INC HL reaches the job number. Store DE in queue_head.', 'If DE is 0, store it in queue_tail too. Do that before you load the number into A, because the test uses A.'],
-      'dequeue moves the head to the next node, clears the tail when the queue empties and returns the number.',
+      ['Follow steps 1 and 2. The queue will not be empty afterwards, so you can skip step 3.', 'Load HL from queue_head, read the two bytes of the link into DE, then store DE in queue_head.'],
+      'Read the link of the front node and store it in queue_head.',
       `        ORG 0x8000
-        CALL dequeue
-        LD (served),A
-        CALL dequeue
-        LD (served+1),A
-        CALL dequeue
-        LD (served+2),A
-        CALL dequeue
-        LD (served+3),A
-        HALT
-
-dequeue:
         LD HL,(queue_head)
-        LD A,H
-        OR L            ; empty? then A is already 0
-        RET Z
         LD E,(HL)
         INC HL
-        LD D,(HL)       ; DE = the next node
-        INC HL
+        LD D,(HL)       ; DE = the second node
         LD (queue_head),DE
-        LD A,D
-        OR E
-        JR NZ,number
-        LD (queue_tail),DE  ; now empty: clear the tail
-number: LD A,(HL)
-        RET
+
+        LD HL,(queue_head)
+        INC HL
+        INC HL
+        LD A,(HL)       ; A = the number now at the front
+        HALT
 
 queue_head: DW job_a    ; the front of the queue
-queue_tail: DW job_c    ; the back of the queue
 job_a:      DW job_b    ; link to the next job
 num_a:      DB 7        ; this job's number
 job_b:      DW job_c
 num_b:      DB 8
 job_c:      DW 0        ; 0: nothing follows
-num_c:      DB 9
-served:     DS 4`,
+num_c:      DB 9`,
     ),
     tests: [
-      { name: 'three jobs, then empty', expect: { memory: { served: [7, 8, 9, 0], queue_head: [0, 0], queue_tail: [0, 0] } } },
-      { name: 'other job numbers', setup: { memory: { num_a: [200], num_b: [1], num_c: [55], served: [9, 9, 9, 9] } }, expect: { memory: { served: [200, 1, 55, 0], queue_head: [0, 0], queue_tail: [0, 0] } } },
-      {
-        name: 'a longer queue: four served, two still waiting',
-        // six nodes at 0x9000, each a link (low byte first) and a job number
-        setup: { memory: { 0x9000: [0x03, 0x90, 1, 0x06, 0x90, 2, 0x09, 0x90, 3, 0x0c, 0x90, 4, 0x0f, 0x90, 5, 0, 0, 6], queue_head: [0x00, 0x90], queue_tail: [0x0f, 0x90] } },
-        expect: { memory: { served: [1, 2, 3, 4], queue_head: [0x0c, 0x90], queue_tail: [0x0f, 0x90] } },
-      },
-      { name: 'empty from the start', setup: { memory: { 0: [0xf3, 0xaf, 0x11], queue_head: [0, 0], queue_tail: [0, 0], served: [9, 9, 9, 9] } }, expect: { memory: { served: [0, 0, 0, 0] } } },
+      {"name": "8 is now at the front", "expect": {"registers": {"A": 8}}},
+      {"name": "other numbers", "setup": {"memory": {"num_b": [200]}}, "expect": {"registers": {"A": 200}}},
     ],
   },
   {
@@ -515,40 +494,41 @@ job_b:      DW 0
             DB 8`,
         prints: '78',
       },
-      { type: 'text', text: 'Sometimes an item must jump the queue and go straight to the front. A node is laid out as before: a two-byte link, then the number. Going to the front takes three steps:\n1. Copy the address in `queue_head` into the new node\'s link, low byte first. `LD (DE),A` writes one byte. If you move DE on to reach the second byte, move it back afterwards.\n2. Store the new node\'s address in `queue_head`.\n3. If `queue_tail` is 0 the queue was empty, so store the new node\'s address there too.' },
     ],
-    task: [
-      'The starter calls jump_queue twice on an empty queue, then reads the numbers back.',
-      'Write jump_queue: it puts the node at address DE at the front of the queue, ahead of everyone already there.',
-    ],
+    task: ['Use `enqueue`, which is written for you, to add `job_a`, `job_b` and `job_c` to the empty queue, in that order.'],
     starterCode: `        ORG 0x8000
-        LD DE,job_a
-        CALL jump_queue
-        LD DE,job_b
-        CALL jump_queue
 
-        ; the rest reads the queue back, so the result can be checked
+        ; add the three jobs here
+
         LD HL,(queue_head)
         CALL number
         LD B,A          ; B = the number at the front
-        LD HL,(queue_head)
-        LD E,(HL)
-        INC HL
-        LD D,(HL)
-        EX DE,HL        ; HL = the second node
-        CALL number
-        LD C,A          ; C = the number second in line
         LD HL,(queue_tail)
         CALL number
-        LD D,A          ; D = the number at the back
+        LD C,A          ; C = the number at the back
         HALT
 
-number: INC HL          ; A = the number in the node at HL
+number: INC HL
         INC HL
         LD A,(HL)
         RET
 
-jump_queue:             ; DE = the new node: write this
+enqueue:                ; DE = the new node
+        LD H,D
+        LD L,E
+        LD (HL),0
+        INC HL
+        LD (HL),0
+        LD HL,(queue_tail)
+        LD A,H
+        OR L
+        JR Z,first
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        JR joined
+first:  LD (queue_head),DE
+joined: LD (queue_tail),DE
         RET
 
 queue_head: DW 0        ; empty to begin with
@@ -557,64 +537,64 @@ job_a:      DW 0
 num_a:      DB 7
 job_b:      DW 0
 num_b:      DB 8
+job_c:      DW 0
+num_c:      DB 9
 `,
-    requires: { call: { label: 'jump_queue', min: 2 } },
     hints: hints(
-      ['The new node links to whatever is at the head now, and then becomes the head.', 'Copy the two bytes of queue_head into the node with LD (DE),A, then store DE in queue_head.', 'If queue_tail is 0 the queue was empty, so the new node is the tail too.'],
-      'Link to the old head, become the head, and become the tail if there was none.',
+      ['The example adds two jobs. You need three.', 'Load DE with the address of a job, then CALL enqueue. Do that for each job.'],
+      'One LD and one CALL for each job.',
       `        ORG 0x8000
         LD DE,job_a
-        CALL jump_queue
+        CALL enqueue
         LD DE,job_b
-        CALL jump_queue
+        CALL enqueue
+        LD DE,job_c
+        CALL enqueue
 
-        ; the rest reads the queue back, so the result can be checked
         LD HL,(queue_head)
         CALL number
         LD B,A          ; B = the number at the front
-        LD HL,(queue_head)
-        LD E,(HL)
-        INC HL
-        LD D,(HL)
-        EX DE,HL        ; HL = the second node
-        CALL number
-        LD C,A          ; C = the number second in line
         LD HL,(queue_tail)
         CALL number
-        LD D,A          ; D = the number at the back
+        LD C,A          ; C = the number at the back
         HALT
 
-number: INC HL          ; A = the number in the node at HL
+number: INC HL
         INC HL
         LD A,(HL)
         RET
 
-jump_queue:             ; DE = the new node
-        LD HL,(queue_head)
-        LD A,L
-        LD (DE),A       ; new link = the old head
-        INC DE
-        LD A,H
-        LD (DE),A
-        DEC DE
-        LD (queue_head),DE
+enqueue:                ; DE = the new node
+        LD H,D
+        LD L,E
+        LD (HL),0
+        INC HL
+        LD (HL),0
         LD HL,(queue_tail)
         LD A,H
-        OR L            ; was the queue empty?
-        RET NZ
-        LD (queue_tail),DE
+        OR L
+        JR Z,first
+        LD (HL),E
+        INC HL
+        LD (HL),D
+        JR joined
+first:  LD (queue_head),DE
+joined: LD (queue_tail),DE
         RET
 
-queue_head: DW 0
+queue_head: DW 0        ; empty to begin with
 queue_tail: DW 0
 job_a:      DW 0
 num_a:      DB 7
 job_b:      DW 0
-num_b:      DB 8`,
+num_b:      DB 8
+job_c:      DW 0
+num_c:      DB 9`,
     ),
+    requires: {"call": {"label": "enqueue", "min": 3}},
     tests: [
-      { name: '8 goes ahead of 7', expect: { registers: { B: 8, C: 7, D: 7 } } },
-      { name: 'other numbers', setup: { memory: { num_a: [1], num_b: [2] } }, expect: { registers: { B: 2, C: 1, D: 1 } } },
+      {"name": "7 at the front, 9 at the back", "expect": {"registers": {"B": 7, "C": 9}}},
+      {"name": "other numbers", "setup": {"memory": {"num_a": [1], "num_c": [3]}}, "expect": {"registers": {"B": 1, "C": 3}}},
     ],
   },
 ]

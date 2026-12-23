@@ -16,14 +16,14 @@ The modules run in this order, and a lesson may use anything taught before it:
 8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, `EX DE,HL`, `EXX`, data after a `CALL` with `EX (SP),HL`, documenting routines, the stack pointer.
 9. Data structures: records, `IX`, stepping `IX` through a list of records, parameters on the stack, lookup tables, jump tables (`JP (HL)`), linked lists and queues (walking, removing, joining).
 10. Time and interrupts: T-states, the FRAMES counter, your own handler in interrupt mode 2.
-11. Signed numbers: bytes and negative numbers (wraparound, `NEG`), halving with `SRA`, signed overflow, signed comparison, sign extension.
+11. Signed numbers: negative numbers (two's complement, wraparound, `NEG`), halving with `SRA`, the Sign flag, overflow, signed comparison, sign extension.
 
 Custom handlers need interrupt mode 2: in mode 1, and for the `RST` vectors, a real Spectrum has ROM at those addresses.
 
 ## A lesson's shape
 
 - `content` is a list of blocks shown in order: `text` (with `` `inline code` ``), `code` (a worked example), `compare` (a high-level language beside the Z80 version: "in Python you would write this, in Z80 you write that"), `tip` and `table`.
-- `task` and `starterCode` set the exercise. The task should use the idea just taught but be *slightly different* from the worked example, so it cannot be answered by copying. Say what to do; the lesson text and hints are where the how belongs.
+- `task` and `starterCode` set the exercise. The task should be as simple as the worked example: the same technique with one small change. Add no extra steps and no new topics. Say what to do; the lesson text and hints are where the how belongs.
 - A lesson about a feature that a result cannot show (a macro, `IF`, `$`) names it in `requires.words`, so the task cannot be passed without it.
 - `tests` are checked exactly as for challenges. Use several cases including edge cases, and set up the registers or memory the task describes. Tests start with junk in every register and in free memory from 0x8000, as a real machine might: if a task says a register starts at 0, put it in `setup`, and set up any byte you expect to be unchanged. In a task that prints, a register input must be B: `CALL 0x1601` overwrites the other main registers.
 - **Data-type lessons make the learner create the data.** When a lesson teaches a variable, array, word, record and so on, the task says what to define ("create an array called `scores` holding 10, 20, 30, 40") and the tests look at it by label. A memory key in `setup` or `expect` can be an address (`0x9000`) or the name of a label the learner's program defines (`scores`). In `setup` a label key overwrites the learner's data before the run, so one task can be tested with several data sets; in `expect` it checks the bytes at that label. A missing label fails the test with "no such label". Pick label names that are not register names.

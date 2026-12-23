@@ -27,30 +27,33 @@ loop:   LD A,'*'
       { type: 'tip', text: 'This counter stays in B because `RST 0x10` keeps BC, DE and HL. Printing a number does not: keep the counter in memory if the loop prints one.' },
       { type: 'tip', text: 'Check your loop at both ends. This one runs the body for counter values 0 to 4, exactly 5 times. Starting at 1 or comparing with a different number would give a different count.' },
     ],
-    task: ['Print the numbers 1 to 10, one per line.'],
-    starterCode: startWithScreen('print a number: LD C,A / LD B,0 / CALL 0x2D2B / CALL 0x2DE3', 'newline: LD A,13 / RST 0x10'),
+    task: ['Print ten `=` characters on one line.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; print ten = characters
+
+        HALT
+`,
     hints: hints(
-      ['Start a counter at 1. Print it, then print a newline, add 1, and decide whether to go round again.', 'You must stop after printing 10, so the loop must end when the counter reaches 11.', 'Printing a number with the ROM routines destroys A, BC, DE and HL, so no register is safe. Keep the counter in a byte of memory: DB 1 after HALT, with a label.'],
-      'A counter from 1 to 10 with a compare against 11.',
+      ['Use the loop from the example. Two things change.', 'Change the character that is printed and the number B is compared with.'],
+      'The loop from the example, with = and 10.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-loop:   LD A,(count)    ; the counter lives in memory
-        LD C,A
-        LD B,0
-        CALL 0x2D2B
-        CALL 0x2DE3     ; print the number
-        LD A,13
-        RST 0x10        ; then a newline
-        LD A,(count)    ; printing destroyed A, so read it again
-        INC A
-        LD (count),A
-        CP 11           ; passed 10?
+        LD B,0          ; counter
+loop:   LD A,'='
+        RST 0x10
+        INC B
+        LD A,B
+        CP 10
         JR NZ,loop
-        HALT
-count:  DB 1`,
+        HALT`,
     ),
-    tests: [{ name: 'prints 1 to 10', expect: { output: '1\n2\n3\n4\n5\n6\n7\n8\n9\n10' } }],
+    tests: [
+      {"name": "ten of them", "expect": {"output": "=========="}},
+    ],
   },
   {
     id: 'djnz',
@@ -76,30 +79,30 @@ loop:   LD A,'*'
       { type: 'text', text: 'To print a single digit, add the character code of `\'0\'` (48) to it: `ADD A,\'0\'` turns 3 into the character `\'3\'`, which `RST 0x10` can print. This works for 0 to 9, and it leaves B alone.' },
       { type: 'tip', text: '`DJNZ` subtracts before it tests, so start with B at least 1. Starting at 0 would run the loop 256 times.' },
     ],
-    task: ['Print twelve # characters on the first line.', 'Then print the digits 3, 2, 1, one per line, using the counter B itself as the digit to print.'],
-    starterCode: startWithScreen('RST 0x10 prints the character in A', 'newline: LD A,13 / RST 0x10', 'digit: ADD A,\'0\' turns 0 to 9 into a character'),
+    task: ['Use `DJNZ` to print twelve `#` characters on one line.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; print twelve # characters
+
+        HALT
+`,
     hints: hints(
-      ['Two loops, one after the other. Each loads B with its own count.', 'In the second loop B takes the values 3, 2, 1, which is what you want to print. Copy it into A, add \'0\' to make it a character, and print it.'],
-      'One DJNZ loop for the hashes and one for the countdown.',
+      ['Use the loop from the example. Two things change.', 'Load B with the number of characters you want.'],
+      'The loop from the example, with # and 12.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
         LD B,12
-hash:   LD A,'#'
+loop:   LD A,'#'
         RST 0x10
-        DJNZ hash
-        LD A,13
-        RST 0x10        ; new line
-        LD B,3
-count:  LD A,B
-        ADD A,'0'       ; digit to character
-        RST 0x10        ; 3, 2, 1
-        LD A,13
-        RST 0x10
-        DJNZ count
+        DJNZ loop
         HALT`,
     ),
-    tests: [{ name: 'hashes then a countdown', expect: { output: '############\n3\n2\n1' } }],
+    tests: [
+      {"name": "twelve of them", "expect": {"output": "############"}},
+    ],
   },
   {
     id: 'while-loops',
@@ -157,39 +160,40 @@ done:   HALT`,
     module: 'Loops',
     intro: 'Many loops exist to build one answer: a total, a product, a power.',
     content: [
-      { type: 'text', text: 'To build an answer, give it a starting value, then change it once on each pass. A total starts at `0`. A product starts at `1`, because multiplying `0` by anything gives `0`.' },
-      { type: 'text', text: 'A power is a repeated product. In "2 to the power 3", 2 is the base and 3 is the exponent, so the answer is 1 times 2, times 2, times 2.' },
-      { type: 'text', text: 'In the program below, the base is built into the code: `ADD A,A` always doubles. B holds the exponent. A does not hold the base. It holds the answer so far, so it starts at `1`.' },
-      { type: 'table', head: ['Pass', 'A before', 'A after'], rows: [['1', '1', '2'], ['2', '2', '4'], ['3', '4', '8']] },
-      { type: 'compare', high: 'result = 1\nfor i in range(3):\n    result = result * 2', z80: '        LD A,1\n        LD B,3\nloop:   ADD A,A\n        DJNZ loop' },
+      { type: 'text', text: 'The Z80 has no multiply instruction. With `ADD`, one instruction can only multiply by 2: `ADD A,A` adds A to itself, which doubles it. It is a left shift, like `SLA A`, but takes 4 T-states (ticks of the processor clock) where `SLA A` takes 8.' },
+      { type: 'text', text: 'A loop builds an answer one pass at a time.\nTo add up 5, 3 and 2, start at `0` and the answer goes 5, 8, 10.\nTo multiply the same numbers, start at `1` and it goes 5, 15, 30. Starting at `0` fails, because `0` times any number is `0`.' },
+      { type: 'text', text: 'A power has two parts. In "2 to the power 4", 2 is the base: the number you multiply by. 4 is the exponent: how many times you multiply. So the answer is 2 x 2 x 2 x 2 = 16.' },
+      { type: 'text', text: 'B holds the exponent: the number of passes. A holds the answer, so it starts at `1`.' },
+      { type: 'table', head: ['Pass', 'Sum', 'A afterwards'], rows: [['start', 'none yet', '1'], ['1', '1 x 2', '2'], ['2', '2 x 2', '4'], ['3', '4 x 2', '8'], ['4', '8 x 2', '16']] },
+      { type: 'compare', high: 'result = 1\nfor i in range(4):\n    result = result * 2', z80: '        LD A,1\n        LD B,4\nloop:   ADD A,A\n        DJNZ loop' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
         LD A,1
-        LD B,3          ; the exponent
-loop:   ADD A,A         ; double
-        DJNZ loop       ; ...B times
+        LD B,4          ; the exponent: four passes
+loop:   ADD A,A         ; multiply by the base, 2
+        DJNZ loop
         LD C,A
         LD B,0
         CALL 0x2D2B
-        CALL 0x2DE3     ; 2 to the power 3 = 8
+        CALL 0x2DE3     ; 2 to the power 4 = 16
         HALT`,
-        prints: '8',
+        prints: '16',
       },
-      { type: 'tip', text: 'Tripling is "double, then add the original once more", so you need a spare register to remember the original value.' },
+      { type: 'tip', text: 'To multiply A by 3, copy it, double A, then add the copy.' },
     ],
-    task: ['This time the base is always 3. Register B holds the exponent, from 1 to 5.', 'Put 3 to the power B in register A (3, 9, 27, 81 or 243).'],
+    task: ['Work out a power with base 3. Register B holds the exponent, from 1 to 5.', 'Start A at `1`, then multiply it by 3 once for each count in B.', 'Put 3 to the power B in register A (3, 9, 27, 81 or 243).'],
     starterCode: startWith('B contains the exponent, from 1 to 5'),
     hints: hints(
-      ['A holds the answer so far. Start it at 1 and multiply it by 3 once for every count in B.','To triple A, copy it to C, double A, then add C.'],
-      'A loop of B passes, each one tripling A.',
+      ['Start A at 1. The loop needs one pass for each count in B, and each pass multiplies A by the base, 3.', 'To multiply A by 3, copy it to C, double A, then add C.'],
+      'A loop of B passes, each one multiplying A by 3.',
       `        ORG 0x8000
         LD A,1
-loop:   LD C,A          ; remember the old value
+loop:   LD C,A          ; keep a copy of the answer so far
         ADD A,A         ; x2
-        ADD A,C         ; x3
+        ADD A,C         ; x3: one pass has multiplied by the base
         DJNZ loop
         HALT`,
     ),
@@ -226,34 +230,42 @@ col:    LD A,'*'
       },
       { type: 'tip', text: 'Reset the inner counter at the top of the outer loop (`LD B,3` is inside `row`), because DJNZ leaves it at 0 after each row.' },
     ],
-    task: ['Print a triangle of stars with four rows.', 'The first row has one star, the second two, and so on up to four.'],
-    starterCode: startWithScreen('RST 0x10 prints the character in A', 'newline: LD A,13 / RST 0x10'),
+    task: ['Print four rows of five stars.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; RST 0x10 prints the character in A
+        ; newline: LD A,13 / RST 0x10
+
+        HALT
+`,
     hints: hints(
-      ['The number of stars in a row is the number of that row, so the inner count changes every time.', 'Keep the row number in C, and copy it into B at the start of each row.'],
-      'The outer loop counts rows 1 to 4, and B takes the row number.',
+      ['Use the loops from the example. Only the two numbers change.', 'C counts the rows and B counts the stars in one row.'],
+      'The example with 4 rows of 5.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD C,1          ; row number
-row:    LD B,C          ; stars in this row = row number
+        LD C,4          ; rows
+row:    LD B,5          ; stars in each row
 col:    LD A,'*'
         RST 0x10
         DJNZ col
         LD A,13
-        RST 0x10        ; new line
-        INC C
-        LD A,C
-        CP 5            ; after row 4?
+        RST 0x10
+        DEC C
         JR NZ,row
         HALT`,
     ),
-    tests: [{ name: 'four-row triangle', expect: { output: '*\n**\n***\n****' } }],
+    tests: [
+      {"name": "four rows of five", "expect": {"output": "*****\n*****\n*****\n*****"}},
+    ],
   },
   {
     id: 'flag-rules',
     title: 'Which instructions set flags',
     module: 'Loops',
-    intro: 'A conditional jump acts on the last instruction that changed the flag, which is not always the last instruction.',
+    intro: 'A conditional jump tests a flag. Not every instruction changes the flags, so the flag may be left over from an earlier one.',
     content: [
       { type: 'text', text: 'Not every instruction touches the flags. Knowing which do is what lets a loop test the right thing:' },
       {
@@ -288,25 +300,25 @@ loop:   INC HL
       },
       { type: 'tip', text: 'The test uses A, so keep anything you need from A somewhere else.' },
     ],
-    task: ['HL holds the address of a block and BC its length, from 1 upwards. The length can be more than 255.', 'Set every byte of the block to 255. Do not write past the end.'],
-    starterCode: startWith('HL contains an address, BC contains a length'),
+    task: ['BC holds a number, from 1 upwards. It can be more than 255. HL starts at `0`.', 'Use a loop to add 2 to HL once for each count in BC.', 'For example, if BC is `300`, HL ends up as `600`.'],
+    starterCode: startWith('BC holds how many times to loop, HL starts at 0'),
     hints: hints(
-      ['Store, move HL on, count BC down, and then you need your own test for BC being zero.', 'LD A,B then OR C sets the Zero flag only when BC is 0.'],
-      'A loop that stores 255 and counts BC down, with the two-byte zero test.',
+      ['Change the loop in the example so that each pass adds 2 instead of 1.', 'Two INC HL instructions add 2. Keep the LD A,B and OR C test.'],
+      'The loop from the example, with INC HL twice.',
       `        ORG 0x8000
-loop:   LD (HL),255
-        INC HL
+loop:   INC HL
+        INC HL          ; 2 added on this pass
         DEC BC          ; sets no flags
         LD A,B
         OR C            ; is BC zero?
         JR NZ,loop
         HALT`,
     ),
-    tests: [
-      { name: 'one byte', setup: { registers: { HL: 0x9000, BC: 1 }, memory: { 0x9001: [0] } }, expect: { memory: { 0x9000: [255, 0] } } },
-      { name: '256 bytes', setup: { registers: { HL: 0x9000, BC: 256 }, memory: { 0x9100: [0] } }, expect: { memory: { 0x9000: [...Array(256).fill(255), 0] } } },
-      { name: '600 bytes', setup: { registers: { HL: 0x9000, BC: 600 }, memory: { 0x9258: [0] } }, expect: { memory: { 0x9000: [...Array(600).fill(255), 0] } } },
-    ],
+    tests: [1, 256, 600].map((n) => ({
+      name: `BC = ${n}`,
+      setup: { registers: { HL: 0, BC: n } },
+      expect: { registers: { HL: n * 2 } },
+    })),
   },
   {
     id: 'shift-multiply',
@@ -314,14 +326,17 @@ loop:   LD (HL),255
     module: 'Loops',
     intro: 'Repeated addition can take 255 passes. Working through the bits of one number takes eight.',
     content: [
-      { type: 'text', text: 'In binary long multiplication, each digit of the multiplier is 0 or 1. Start with a total of 0. For each bit of the multiplier, top bit first, double the total. Then add the other number if the bit is 1.\n`ADD HL,HL` doubles the total, and `RLCA` pushes the next bit of A into Carry:' },
+      { type: 'text', text: 'Take 19 x 5. The number being multiplied, 19, is called the multiplicand. The other, 5, is the multiplier. We work through the bits of the multiplier: 5 is `%101`.' },
+      { type: 'text', text: 'Start with a total of 0. For each bit of 5, starting on the left:\n1. Double the total.\n2. If the bit is 1, add 19.' },
+      { type: 'table', head: ['Bit of 5', 'Double the total', 'Add 19?', 'Total'], rows: [['1', '0', 'yes', '19'], ['0', '38', 'no', '38'], ['1', '76', 'yes', '95']] },
+      { type: 'text', text: 'The program below works out 19 x 23. A holds the multiplier, 23, and DE holds 19. `ADD HL,HL` doubles the total, and `RLCA` moves the next bit of A into Carry. A has eight bits, so there are eight passes.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
         LD A,23         ; the multiplier
-        LD DE,19        ; the other number, as 16 bits
+        LD DE,19        ; the multiplicand, as 16 bits
         LD HL,0         ; the total
         LD B,8          ; one pass for each bit
 step:   ADD HL,HL       ; total = total * 2
@@ -332,30 +347,26 @@ skip:   DJNZ step
         LD B,H
         LD C,L
         CALL 0x2D2B
-        CALL 0x2DE3     ; 23 * 19 = 437
+        CALL 0x2DE3     ; 19 x 23 = 437
         HALT`,
         prints: '437',
       },
       { type: 'tip', text: 'When one number is fixed you need no loop at all. Times 10 is: double, double, add the original, double.' },
     ],
-    task: ['Register A holds a number from 0 to 255.', 'Leave A multiplied by 100 in HL.'],
-    starterCode: startWith('A contains a number'),
+    task: ['Register A is already loaded with the multiplier, a number from 0 to 255.', 'The multiplicand is 100. It is not provided, so load it into DE yourself.', 'Use the loop from the example, and leave the product (the answer) in HL.'],
+    starterCode: startWith('A contains the multiplier'),
     hints: hints(
-      ['The answer needs 16 bits, so build it in HL, and add 16-bit pairs to it.', 'Either use the eight-pass loop, with A as the multiplier, 100 in DE and HL starting at 0.\nOr follow the bits of 100, which is 1100100 in binary. Start with A in both HL and DE, with a 0 high byte. For each bit after the first, ADD HL,HL. If the bit is 1, ADD HL,DE too.'],
-      'Follow the bits of 100 after the first one: 1, 0, 0, 1, 0, 0.',
+      ['A is already the multiplier. The multiplicand is 100.', 'Load DE with 100 and HL with 0, then use the eight passes from the example.'],
+      'The loop from the example, with DE = 100.',
       `        ORG 0x8000
-        LD L,A
-        LD H,0          ; HL = A (the top bit of 100)
-        LD E,A
-        LD D,0          ; DE = A
-        ADD HL,HL
-        ADD HL,DE       ; x3
-        ADD HL,HL       ; x6
-        ADD HL,HL       ; x12
-        ADD HL,HL       ; x24
-        ADD HL,DE       ; x25
-        ADD HL,HL       ; x50
-        ADD HL,HL       ; x100
+        LD DE,100       ; the multiplicand
+        LD HL,0         ; the total
+        LD B,8
+step:   ADD HL,HL
+        RLCA
+        JR NC,skip
+        ADD HL,DE
+skip:   DJNZ step
         HALT`,
     ),
     tests: [
@@ -390,21 +401,25 @@ show:   RST 0x10        ; prints 10110101
         prints: '10110101',
       },
     ],
-    task: ['D holds a byte. Bits are numbered 0 (lowest) to 7.', 'Leave in E the number of the lowest bit that is 1, or 8 if no bit is.'],
-    starterCode: startWith('D holds a byte'),
+    task: ['Print the eight bits of `%10110101`, lowest bit first.'],
+    starterCode: startWithScreen('load C with %10110101 and B with 8'),
     hints: hints(
-      ['Shift from the low end, and leave the loop as soon as a 1 comes out.', 'Start E at 0. SRL D, then JR C to leave. Otherwise add 1 to E and go round again.'],
-      'Count the passes until a 1 falls out.',
+      ['Use the loop from the example. Only the shift changes.', 'SRL gives the lowest bit first.'],
+      'The example, shifting right.',
       `        ORG 0x8000
-        LD E,0
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD C,%10110101
         LD B,8
-next:   SRL D           ; lowest bit into Carry
-        JR C,done       ; found a 1
-        INC E
+next:   SRL C           ; lowest bit into Carry
+        LD A,'0'
+        JR NC,show
+        LD A,'1'
+show:   RST 0x10
         DJNZ next
-done:   HALT`,
+        HALT`,
     ),
-    tests: [[0xb5, 0], [0x08, 3], [0x80, 7], [0, 8]].map(([d, e]) => ({ name: `${d}`, setup: { registers: { D: d } }, expect: { registers: { E: e } } })),
+    tests: [{ name: 'lowest bit first', expect: { output: '10101101' } }],
   },
   {
     id: 'binary-division',
@@ -434,13 +449,18 @@ small:  DJNZ step
       },
       { type: 'tip', text: 'This routine does not check for a divisor of 0, and with a divisor above 128 the doubled remainder can pass 255. Keep the divisor from 1 to 128, or also test Carry after the `RLA`.' },
     ],
-    task: ['D holds a number from 0 to 99. Leave it in A as a BCD byte, with the tens digit in the high half: 47 becomes 0x47.', 'Use the bit-by-bit method to divide by 10.'],
-    starterCode: startWith('D holds a number from 0 to 99'),
+    task: ['D holds a number from 0 to 255. Divide it by 10, using the loop from the example.', 'Leave the answer in D and the remainder in A.'],
+    starterCode: `        ORG 0x8000
+
+        ; D holds a number
+
+        HALT
+`,
     hints: hints(
-      ['Dividing by 10 gives both digits at once: the quotient is the tens and the remainder is the units.', 'After the loop D holds the tens. Move them to the high half with four RLCA, then OR in the units.'],
-      'Divide by 10, then join the two digits.',
+      ['Only the divisor differs from the example, and D is already loaded.', 'Load C with 10, clear A, then run the same eight passes.'],
+      'The loop from the example, with C = 10.',
       `        ORG 0x8000
-        LD C,10
+        LD C,10         ; divisor
         XOR A           ; remainder
         LD B,8
 step:   SLA D
@@ -450,16 +470,14 @@ step:   SLA D
         SUB C
         INC D
 small:  DJNZ step
-        LD E,A          ; units
-        LD A,D          ; tens
-        RLCA
-        RLCA
-        RLCA
-        RLCA            ; into the high half
-        OR E
         HALT`,
     ),
-    tests: [47, 0, 99, 10, 8].map((n) => ({ name: `${n}`, setup: { registers: { D: n } }, expect: { registers: { A: parseInt(n, 16) } } })),
+    tests: [
+      {"name": "47 / 10", "setup": {"registers": {"D": 47}}, "expect": {"registers": {"D": 4, "A": 7}}},
+      {"name": "0 / 10", "setup": {"registers": {"D": 0}}, "expect": {"registers": {"D": 0, "A": 0}}},
+      {"name": "99 / 10", "setup": {"registers": {"D": 99}}, "expect": {"registers": {"D": 9, "A": 9}}},
+      {"name": "255 / 10", "setup": {"registers": {"D": 255}}, "expect": {"registers": {"D": 25, "A": 5}}},
+    ],
   },
   {
     id: 'hex-digit',
@@ -484,38 +502,34 @@ show:   RST 0x10        ; prints B
       },
       { type: 'tip', text: 'In other people\'s code you may see `ADD A,0x90`, `DAA` ("decimal adjust accumulator"), `ADC A,0x40`, `DAA`. It is a well-known trick that turns 0 to 15 into a hex digit without a jump. You do not need it here.' },
     ],
-    task: ['Register B holds a byte. Print it as two hex digits, using capital letters.'],
-    starterCode: startWithScreen('B holds a byte'),
+    task: ['B holds a number from 0 to 15. Print it as one hex digit, using capital letters.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; B holds a number from 0 to 15
+
+        HALT
+`,
     hints: hints(
-      ['Print the high half first: four RRCA, then AND 0x0F. Then the low half.', 'Turn each half into a character the way the example does. RST 0x10 keeps B.'],
-      'Two halves, each turned into a digit the same way.',
+      ['The example does this for the number 11. Your number is in B.', 'Copy B into A, then follow the example.'],
+      'The example, starting from B.',
       `        ORG 0x8000
         LD A,2
-        CALL 0x1601
+        CALL 0x1601     ; open the main screen channel
         LD A,B
-        RRCA
-        RRCA
-        RRCA
-        RRCA            ; high half is now low
-        AND 0x0F
         ADD A,'0'
         CP '9' + 1
-        JR C,first
-        ADD A,7
-first:  RST 0x10
-        LD A,B
-        AND 0x0F        ; low half
-        ADD A,'0'
-        CP '9' + 1
-        JR C,done
-        ADD A,7
-done:   RST 0x10
+        JR C,show
+        ADD A,7         ; skip to the letters
+show:   RST 0x10
         HALT`,
     ),
     tests: [
-      { name: '0xB7', setup: { registers: { B: 0xb7 } }, expect: { output: 'B7' } },
-      { name: '0x0F', setup: { registers: { B: 0x0f } }, expect: { output: '0F' } },
-      { name: '0xA0', setup: { registers: { B: 0xa0 } }, expect: { output: 'A0' } },
+      {"name": "0", "setup": {"registers": {"B": 0}}, "expect": {"output": "0"}},
+      {"name": "9", "setup": {"registers": {"B": 9}}, "expect": {"output": "9"}},
+      {"name": "10", "setup": {"registers": {"B": 10}}, "expect": {"output": "A"}},
+      {"name": "15", "setup": {"registers": {"B": 15}}, "expect": {"output": "F"}},
     ],
   },
   {
@@ -583,36 +597,35 @@ spend:  DB 0x38,0x12    ; 1238, so balance becomes 0895`,
       },
       { type: 'text', text: 'Printing needs no division: each half of a byte is a digit. Print the high half (four `RRCA`, then `AND 0x0F`), then the low half, adding `\'0\'` to each.' },
     ],
-    task: ['Create a three-byte BCD number called score holding 004256, lowest pair first.', 'Print all six digits, highest first.'],
-    starterCode: startWithScreen('define score after HALT, then print it'),
+    task: ['Create two BCD numbers of two bytes each, lowest pair first: `total` holding 1238 and `extra` holding 0895.', 'Add `extra` to `total`.'],
+    starterCode: `        ORG 0x8000
+
+        ; define total and extra with DB after HALT
+
+        HALT
+`,
     hints: hints(
-      ['score: DB 0x56,0x42,0x00. Start HL at the last byte and go down with DEC HL.', 'Write a loop of three: print the high half of (HL), then the low half.'],
-      'Walk from the top byte down, printing two digits for each.',
+      ['Use the loop from the example, but add instead of subtract.', 'Use ADC A,(HL) then DAA. Point DE at total and HL at extra.'],
+      'The loop from the example, with ADC instead of SBC.',
       `        ORG 0x8000
-        LD A,2
-        CALL 0x1601
-        LD HL,score+2   ; highest pair
-        LD B,3
-next:   LD A,(HL)
-        RRCA
-        RRCA
-        RRCA
-        RRCA
-        AND 0x0F
-        ADD A,'0'
-        RST 0x10
-        LD A,(HL)
-        AND 0x0F
-        ADD A,'0'
-        RST 0x10
-        DEC HL
+        LD DE,total
+        LD HL,extra
+        LD B,2
+        OR A            ; no carry yet
+next:   LD A,(DE)
+        ADC A,(HL)
+        DAA
+        LD (DE),A
+        INC DE
+        INC HL
         DJNZ next
         HALT
-score:  DB 0x56,0x42,0x00`,
+total:  DB 0x38,0x12    ; 1238
+extra:  DB 0x95,0x08    ; 0895`,
     ),
     tests: [
-      { name: '004256', expect: { output: '004256' } },
-      { name: '987601', setup: { memory: { score: [0x01, 0x76, 0x98] } }, expect: { output: '987601' } },
+      {"name": "1238 + 0895", "expect": {"memory": {"total": [51, 33]}}},
+      {"name": "other numbers", "setup": {"memory": {"total": [1, 80], "extra": [153, 0]}}, "expect": {"memory": {"total": [0, 81]}}},
     ],
   },
   {

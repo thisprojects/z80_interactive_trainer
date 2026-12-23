@@ -3,18 +3,18 @@ import { START, startWith, hints } from './helpers.js'
 export default [
   {
     id: 'wraparound',
-    title: 'Bytes, wraparound and negative numbers',
+    title: 'Negative numbers in a byte',
     module: 'Signed numbers',
-    intro: 'A byte can also stand for a negative number, and counting past either end of its range wraps round.',
+    intro: 'A byte can hold a negative number. The bits are the same, and your program decides how to read them.',
     content: [
-      { type: 'text', text: 'The processor can read a byte in two ways. As unsigned numbers they mean 0 to 255. As signed numbers they are divided exactly in half: 128 values for zero and the positive numbers (0 to 127), and 128 values for the negative numbers (-128 to -1).' },
-      { type: 'text', text: 'Think of the 256 values as a circle, like a clock face. Start at 0 and count up to 127: those are the positive numbers. One more step and you land on 128, which signed arithmetic reads as -128, the most negative number. Keep counting up through 129, 130 ... 254, 255 and the signed meaning climbs from -127 back towards -1. One more step after 255 and you are back at 0.' },
-      { type: 'text', text: 'That last step is called wraparound, like a car odometer rolling over. It is normal behaviour, not an error.' },
+      { type: 'text', text: 'So far a byte has meant 0 to 255. These are called unsigned numbers. A signed byte holds -128 to 127 instead. The one change is that bit 7, the top bit, is worth -128 and not 128.' },
       {
         type: 'table',
-        head: ['Written as', 'Same byte as', 'Meaning if signed'],
-        rows: [['-1', '255  0xFF', '-1'], ['-2', '254  0xFE', '-2'], ['-128', '128  0x80', '-128'], ['127', '127  0x7F', '127']],
+        head: ['Bits', 'Unsigned', 'Signed'],
+        rows: [['`%00000101`', '4 + 1 = 5', '4 + 1 = 5'], ['`%10000000`', '128', '-128'], ['`%11111011`', '128 + 123 = 251', '-128 + 123 = -5']],
       },
+      { type: 'text', text: 'So bit 7 is 1 for every negative number. A negative number is stored as 256 minus its size, so -5 is the byte 251. This is called two\'s complement. Its strength is that `ADD` and `SUB` work on signed numbers without any change.' },
+      { type: 'text', text: 'The two ends of the range join up. Counting up from 127 gives -128, and counting up from -1 gives 0. This is called wraparound.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -25,7 +25,7 @@ export default [
         NEG             ; A = 0 - A = -5, which is the byte 251
         HALT`,
       },
-      { type: 'text', text: '`NEG` ("negate") negates A: it turns 5 into -5 (251) and -5 back into 5. It is the quick way to change a number\'s sign.' },
+      { type: 'text', text: '`NEG` ("negate") changes the sign of the number in A. It turns 5 into -5, and -5 back into 5.' },
     ],
     task: ['Put -3 in register A.', 'Put -128 in register B.', 'Put the same byte as 200 in register C, but write it as a negative number.'],
     starterCode: START,
@@ -46,7 +46,12 @@ export default [
     module: 'Signed numbers',
     intro: '`SRA r` ("shift right arithmetic") halves a signed number and keeps its sign.',
     content: [
-      { type: 'text', text: '`SRL` fills the top bit with 0. That would turn a negative number into a positive one, because the top bit of a signed byte is its sign. `SRA r` copies the top bit back in instead, so the sign stays.' },
+      { type: 'text', text: 'Shifting right halves a number. `SRL` always puts 0 into bit 7. Bit 7 is what makes a signed number negative, so `SRL` turns a negative number into a positive one. `SRA r` leaves a copy of the old bit 7 in place, so the sign stays.' },
+      {
+        type: 'table',
+        head: ['Start with -8', 'Bits', 'Reads as'],
+        rows: [['before', '`%11111000`', '-8'], ['after `SRA`', '`%11111100`', '-4'], ['after `SRL`', '`%01111100`', '124']],
+      },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -79,13 +84,72 @@ export default [
     ],
   },
   {
-    id: 'overflow',
-    title: 'Signed numbers and overflow',
+    id: 'sign-flag',
+    title: 'The Sign flag: below zero?',
     module: 'Signed numbers',
-    intro: 'Read a byte as -128 to 127 and the Carry flag no longer says when an answer is wrong. The P/V flag does.',
+    intro: 'The Sign flag tells you whether a result is negative.',
     content: [
-      { type: 'text', text: 'Add 100 and 100. As unsigned bytes the answer, 200, fits, so Carry stays clear. But 200 is the same pattern of bits as -56, so as signed numbers the answer is wrong. This is called overflow, and after `ADD` or `SUB` the P/V flag reports it. P/V stands for parity/overflow: one flag with more than one job.' },
-      { type: 'text', text: '`JP PE,label` jumps if there was overflow and `JP PO,label` jumps if there was none. These two conditions work with `JP` but not with `JR`.' },
+      { type: 'text', text: 'After 8-bit arithmetic and logic instructions, the Sign flag (S) is a copy of bit 7 of the result. For a signed number that means S is set when the result is negative.' },
+      {
+        type: 'table',
+        head: ['Condition', 'Stands for', 'Jumps when'],
+        rows: [['`M`', 'minus', 'S is set: negative'], ['`P`', 'plus', 'S is clear: zero or positive']],
+      },
+      { type: 'text', text: 'Use them as `JP M,label` and `JP P,label`. They work with `JP` but not with `JR`.\n`LD` changes no flags. To test a number you have only loaded, use `OR A`, which sets the flags from A and leaves A as it was.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,3
+        SUB 5           ; 3 - 5 = -2, so S is set
+        JP M,minus
+        LD A,'+'
+        JR show
+minus:  LD A,'-'
+show:   RST 0x10        ; prints -
+        HALT`,
+        prints: '-',
+      },
+      { type: 'tip', text: 'Zero counts as plus. To tell zero apart, test the Zero flag first.' },
+    ],
+    task: ['A holds a signed number.', 'Put 1 in B if it is below zero. Otherwise put 0 in B.'],
+    starterCode: `        ORG 0x8000
+
+        ; A contains a signed number
+
+        HALT
+`,
+    hints: hints(
+      ['Set the flags from A with OR A, then use one jump.', 'Start with B = 0. JP P skips the line that makes B 1.'],
+      'Assume not negative, and change B only if it is.',
+      `        ORG 0x8000
+        LD B,0
+        OR A            ; set S from A
+        JP P,done       ; zero or positive
+        LD B,1
+done:   HALT`,
+    ),
+    tests: [
+      {"name": "A = byte 5", "setup": {"registers": {"A": 5}}, "expect": {"registers": {"B": 0}}},
+      {"name": "A = byte 251", "setup": {"registers": {"A": 251}}, "expect": {"registers": {"B": 1}}},
+      {"name": "A = byte 0", "setup": {"registers": {"A": 0}}, "expect": {"registers": {"B": 0}}},
+      {"name": "A = byte 128", "setup": {"registers": {"A": 128}}, "expect": {"registers": {"B": 1}}},
+    ],
+  },
+  {
+    id: 'overflow',
+    title: 'Overflow: when the answer does not fit',
+    module: 'Signed numbers',
+    intro: 'A signed answer can be too big for a byte. The P/V flag tells you when that happens.',
+    content: [
+      { type: 'text', text: 'Add 100 and 100. The answer, 200, is past 127, so the byte reads as -56. This is called overflow. Carry does not report it, because 200 fits in an unsigned byte.\nAfter `ADD` or `SUB`, the P/V flag (parity/overflow) is set on overflow.' },
+      {
+        type: 'table',
+        head: ['Sum', 'A reads as', 'S', 'P/V'],
+        rows: [['30 + 20', '50', 'clear', 'clear'], ['-30 + -20', '-50', 'set', 'clear'], ['100 + 100', '-56', 'set', 'set'], ['-100 + -100', '56', 'clear', 'set']],
+      },
+      { type: 'text', text: 'When P/V is set, S is the wrong way round. So check P/V first. `JP PE` jumps on overflow and `JP PO` jumps when there was none. These are the conditions you used for parity.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -101,7 +165,7 @@ show:   RST 0x10        ; prints N
         HALT`,
         prints: 'N',
       },
-      { type: 'tip', text: 'After logic instructions such as `OR A` the same flag means something else: parity, as you saw in the control flow lessons.' },
+      { type: 'tip', text: 'One flag has two jobs. Arithmetic sets P/V for overflow, and logic instructions such as `OR A` set it for parity.' },
     ],
     task: ['A and B hold signed numbers from -128 to 127.', 'Add B to A, leaving the answer in A. Set C to 1 if the signed answer is wrong, or 0 if it is right.'],
     starterCode: startWith('A and B contain signed numbers'),
@@ -126,38 +190,29 @@ done:   HALT`,
     id: 'signed-overflow',
     title: 'Comparing signed numbers',
     module: 'Signed numbers',
-    intro: 'Is one signed number less than another? Subtract, and see whether the answer is negative.',
+    intro: 'Is one signed number less than another? `CP` can tell you, using the Sign and P/V flags.',
     content: [
-      { type: 'text', text: 'To find out whether A is less than B, subtract B from A and see whether the answer is negative. For example, 3 - 5 = -2, which is negative, so 3 is less than 5.' },
-      { type: 'text', text: 'After `SUB`, `JP M,label` jumps if the answer was negative (M for "minus"), and `JP P,label` jumps if it was zero or positive (P for "plus"). Like `JP PE`, these work with `JP` but not with `JR`.' },
+      { type: 'text', text: 'Carry compares bytes as unsigned numbers. It reads -3 as 253, so it says that -3 is bigger than 5. Signed numbers need other flags.' },
+      { type: 'text', text: '`CP B` sets the flags as if it subtracted B from A. If A is less than B, the true answer of A - B is negative. S shows that, unless there was overflow, when S is the wrong way round.' },
       {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        LD A,-3
-        SUB 5           ; -3 - 5 = -8
-        JP M,less       ; negative, so -3 is less than 5
-        LD A,'N'
-        JR show
-less:   LD A,'Y'
-show:   RST 0x10        ; prints Y
-        HALT`,
-        prints: 'Y',
+        type: 'table',
+        head: ['A and B', 'S', 'P/V', 'A less than B?'],
+        rows: [['3 and 5', 'set', 'clear', 'yes'], ['5 and 3', 'clear', 'clear', 'no'], ['-100 and 100', 'clear', 'set', 'yes'], ['100 and -100', 'set', 'set', 'no']],
       },
-      { type: 'text', text: 'Why not use `JR C`, as for unsigned numbers? Carry compares bytes as unsigned numbers. It reads -3 as 253, so it would say -3 is bigger than 5.' },
-      { type: 'text', text: 'There is one catch. If the true answer does not fit between -128 and 127, the subtraction overflows and the sign comes out backwards. -100 - 100 should be -200, but the byte left behind is 56, which looks positive. So check for overflow with `JP PO`, and if there was some, use `XOR 0x80` to flip bit 7 and put the sign right.' },
+      { type: 'text', text: 'So the test takes two steps:\n1. Check P/V.\n2. With no overflow, A is less when S is set. With overflow, A is less when S is clear.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
         LD A,-100
-        SUB 100         ; overflows: A = 56, which looks positive
-        JP PO,sign_ok   ; no overflow: leave the sign alone
-        XOR 0x80        ; overflow: flip the sign
-sign_ok:
-        JP M,less
+        CP 100          ; overflows, so S reads the wrong way round
+        JP PE,flipped
+        JP M,less       ; no overflow: S set means less
+        JR not_less
+flipped:
+        JP P,less       ; overflow: S clear means less
+not_less:
         LD A,'N'
         JR show
 less:   LD A,'Y'
@@ -169,15 +224,16 @@ show:   RST 0x10        ; prints Y
     task: ['A and B hold signed numbers from -128 to 127. C is 0 to start with.', 'If A is less than B, put 1 in C. Otherwise leave C alone.'],
     starterCode: startWith('C starts at 0, A and B contain signed numbers'),
     hints: hints(
-      ['CP B followed by JR C compares unsigned numbers, which is wrong for negative ones.', 'Subtract B from A, then use JP PO to skip the correction. If there was overflow, XOR 0x80 turns the sign round.', 'After that, JP P means A was not less than B.'],
-      'Subtract, correct the sign if there was overflow, then test it.',
+      ['CP B followed by JR C compares unsigned numbers, which is wrong for negative ones.', 'After CP B, use JP PE to send the overflow case to its own test. One case needs JP M and the other JP P.'],
+      'Check for overflow, then read S the right way round.',
       `        ORG 0x8000
-        SUB B
-        JP PO,sign_ok   ; no overflow: the sign is right
-        XOR 0x80        ; overflow: flip the sign
-sign_ok:
-        JP P,done       ; plus: A was not less than B
-        LD C,1
+        CP B
+        JP PE,flipped
+        JP M,less       ; no overflow: S set means less
+        JR done
+flipped:
+        JP M,done       ; overflow: S set means not less
+less:   LD C,1
 done:   HALT`,
     ),
     tests: [
@@ -193,10 +249,15 @@ done:   HALT`,
     id: 'sign-extend',
     title: 'Widening a signed byte: SBC A,A',
     module: 'Signed numbers',
-    intro: 'A signed byte needs care when you turn it into a 16-bit number.',
+    intro: 'To use a signed byte in 16-bit arithmetic, you must fill the high byte correctly.',
     content: [
-      { type: 'text', text: 'The byte for -5 is 251. Put it in L with H = 0 and HL holds 251, not -5. As a 16-bit number -5 is `0xFFFB`: the high byte must be 255 for a negative number and 0 for a positive one. Filling the high byte this way is called sign extension.' },
-      { type: 'text', text: '`SBC A,x` subtracts `x` and also the Carry flag from A. `SBC A,A` is A minus A minus Carry, so it leaves 0 if Carry was clear and 255 if it was set. `RLA` first puts the sign bit (bit 7) into Carry.' },
+      { type: 'text', text: 'The byte for -5 is 251. Put it in L with H = 0, and HL holds 251, not -5. As a 16-bit number -5 is `0xFFFB`. The high byte must be 0 for a positive number and 255 for a negative one. Filling it this way is called sign extension.' },
+      {
+        type: 'table',
+        head: ['Signed byte', 'Bit 7', 'H must be', 'HL'],
+        rows: [['5', '0', '`0x00`', '`0x0005`'], ['-5', '1', '`0xFF`', '`0xFFFB`']],
+      },
+      { type: 'text', text: 'Two instructions make H from bit 7:\n1. `RLA` moves bit 7 of A into Carry.\n2. `SBC A,A` works out A minus A minus Carry. That leaves 0 if Carry was clear, and 255 if it was set.' },
       {
         type: 'code',
         code: `        ORG 0x8000

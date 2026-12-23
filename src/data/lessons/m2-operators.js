@@ -127,24 +127,26 @@ export default [
       { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Other multipliers can be built from shifts and additions (times 10 is times 8 plus times 2), and a loop handles any number. You will meet both later.' },
       { type: 'tip', text: 'A shift that pushes a 1 out of the top (or bottom) leaves it in the Carry flag. A flag is a single yes-or-no bit that the processor sets to record what just happened. You will use flags in later lessons.' },
     ],
-    task: ['Register A holds a number from 0 to 31.', 'Put A divided by 4 (rounded down) into register B.', 'Then multiply A by 8, leaving the answer in A.'],
-    starterCode: startWith('A contains a number from 0 to 31'),
+    task: ['Register A holds a number from 0 to 31.', 'Multiply it by 8, leaving the answer in A.'],
+    starterCode: `        ORG 0x8000
+
+        ; A contains a number from 0 to 31
+
+        HALT
+`,
     hints: hints(
-      ['Divide first, while A still holds the original number: copy A to B, then shift B.', 'Dividing by 4 is two right shifts. Multiplying by 8 is three left shifts.'],
-      'Copy to B and halve it twice, then double A three times.',
+      ['Each SLA doubles the number.', '8 is 2 x 2 x 2, so you need three shifts.'],
+      'Three left shifts.',
       `        ORG 0x8000
-        LD B,A
-        SRL B           ; B = A / 2
-        SRL B           ; B = A / 4
-        SLA A           ; A * 2
-        SLA A           ; A * 4
-        SLA A           ; A * 8
+        SLA A           ; x2
+        SLA A           ; x4
+        SLA A           ; x8
         HALT`,
     ),
     tests: [
-      { name: 'A = 5', setup: { registers: { A: 5 } }, expect: { registers: { A: 40, B: 1 } } },
-      { name: 'A = 31', setup: { registers: { A: 31 } }, expect: { registers: { A: 248, B: 7 } } },
-      { name: 'A = 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0, B: 0 } } },
+      {"name": "A = 5", "setup": {"registers": {"A": 5}}, "expect": {"registers": {"A": 40}}},
+      {"name": "A = 31", "setup": {"registers": {"A": 31}}, "expect": {"registers": {"A": 248}}},
+      {"name": "A = 0", "setup": {"registers": {"A": 0}}, "expect": {"registers": {"A": 0}}},
     ],
   },
   {
@@ -363,26 +365,25 @@ export default [
       },
       { type: 'text', text: 'There is one more difference. `RLCA` and `RRCA` leave the Zero flag alone, but `RLC r` and `RRC r` set it from the result. The flags lessons later in the course show why that matters.' },
     ],
-    task: ['Register B holds a byte, which must not change.', 'Put B rotated left by 2 places in register C.', 'Put B rotated right by 2 places in register D.'],
-    starterCode: startWith('B contains a byte', 'C = B rotated left by 2, D = B rotated right by 2'),
+    task: ['Register B holds a byte.', 'Rotate B left by 2 places.'],
+    starterCode: `        ORG 0x8000
+
+        ; B contains a byte
+
+        HALT
+`,
     hints: hints(
-      ['Copy B into C and into D first, so that B itself never changes.', 'Rotate C left and D right, once for each place.'],
-      'Copy B twice, then RLC C twice and RRC D twice.',
+      ['RLC B rotates B left by one place.', 'Do it twice.'],
+      'Two rotates.',
       `        ORG 0x8000
-        LD C,B
-        LD D,B
-        RLC C           ; C rotated left once
-        RLC C           ; and twice
-        RRC D           ; D rotated right once
-        RRC D           ; and twice
+        RLC B
+        RLC B
         HALT`,
     ),
     tests: [
-      { name: '129 gives 6 and 96', setup: { registers: { B: 129 } }, expect: { registers: { B: 129, C: 6, D: 96 } } },
-      { name: '15 gives 60 and 195', setup: { registers: { B: 15 } }, expect: { registers: { B: 15, C: 60, D: 195 } } },
-      { name: '64 gives 1 and 16', setup: { registers: { B: 64 } }, expect: { registers: { B: 64, C: 1, D: 16 } } },
-      { name: '255 stays 255', setup: { registers: { B: 255 } }, expect: { registers: { B: 255, C: 255, D: 255 } } },
-      { name: '0 stays 0', setup: { registers: { B: 0 } }, expect: { registers: { B: 0, C: 0, D: 0 } } },
+      {"name": "129 gives 6", "setup": {"registers": {"B": 129}}, "expect": {"registers": {"B": 6}}},
+      {"name": "15 gives 60", "setup": {"registers": {"B": 15}}, "expect": {"registers": {"B": 60}}},
+      {"name": "64 gives 1", "setup": {"registers": {"B": 64}}, "expect": {"registers": {"B": 1}}},
     ],
   },
   {

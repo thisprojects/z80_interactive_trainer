@@ -86,27 +86,30 @@ second: DB 20`,
       { type: 'text', text: '`INC (HL)` and `DEC (HL)` change the byte HL points at directly, with no need to go through A. `BC` and `DE` can act as pointers too, but only to and from A: `LD A,(DE)` and `LD (BC),A`.' },
       { type: 'tip', text: 'Do not confuse `LD A,(HL)` (the byte HL points at) with `LD A,H` (the top half of the pointer itself).' },
     ],
-    task: ['Create two byte variables side by side: first holding 5 and second holding 9.', 'Use HL as a pointer to swap their values.', 'You may use A and B as scratch registers.'],
-    starterCode: startWith('define first and second with DB after HALT, side by side'),
+    task: ['Create two byte variables side by side: `first` holding 5 and `second` holding 9.', 'Use HL to add them, and store the total in `first`.'],
+    starterCode: `        ORG 0x8000
+
+        ; define first and second with DB after HALT, side by side
+
+        HALT
+`,
     hints: hints(
-      ['Put the variables after HALT: first: DB 5, then second: DB 9 on the next line, so they sit in neighbouring bytes.', 'Point HL at first with LD HL,first. Read one byte into A and the other into B before you write anything back.', 'INC HL steps to the second byte and DEC HL steps back.'],
-      'Define both variables, read both, then write them back the other way round.',
+      ['This is the example again, but the total goes back into the first variable.', 'After the ADD, use DEC HL to point at first again, then LD (HL),A.'],
+      'Add as in the example, then step HL back before storing.',
       `        ORG 0x8000
         LD HL,first
-        LD A,(HL)       ; first
+        LD A,(HL)       ; A = first
         INC HL
-        LD B,(HL)       ; second
-        LD (HL),A       ; second := first
-        DEC HL
-        LD (HL),B       ; first := second
+        ADD A,(HL)      ; A = first + second
+        DEC HL          ; back to first
+        LD (HL),A
         HALT
 first:  DB 5
 second: DB 9`,
     ),
     tests: [
-      { name: 'swap 5 and 9', expect: { memory: { first: [9, 5] } } },
-      { name: 'swap 0 and 255', setup: { memory: { first: [0, 255] } }, expect: { memory: { first: [255, 0] } } },
-      { name: 'equal values', setup: { memory: { first: [7, 7] } }, expect: { memory: { first: [7, 7] } } },
+      {"name": "5 + 9", "expect": {"memory": {"first": [14, 9]}}},
+      {"name": "other numbers", "setup": {"memory": {"first": [100, 20]}}, "expect": {"memory": {"first": [120, 20]}}},
     ],
   },
   {
@@ -222,29 +225,32 @@ amount: DW 14464, 1         ; 80000 = 1 x 65536 + 14464`,
       },
       { type: 'tip', text: 'Use `ADD` for the low word and `ADC` for the high word, exactly as with bytes.' },
     ],
-    task: ['Create two 32-bit numbers, each as two words: first holding 200000 and second holding 100000.', 'Create a third called difference (two words, starting at 0) and store first - second in it. Do not change first or second.'],
-    starterCode: startWith('define first, second and difference with DW after HALT'),
-    hints: hints(
-      ['A 32-bit number is two DW words, low word first. 200000 is 3 x 65536 + 3392, and 100000 is 1 x 65536 + 34464.', 'Clear Carry with OR A, then use SBC HL,DE for the low words and again for the high words. The loads and stores leave the borrow alone.'],
-      'SBC for both halves, with Carry cleared before the first.',
-      `        ORG 0x8000
-        LD HL,(first)
-        LD DE,(second)
-        OR A            ; no borrow yet
-        SBC HL,DE
-        LD (difference),HL
-        LD HL,(first+2)
-        LD DE,(second+2)
-        SBC HL,DE       ; includes the borrow
-        LD (difference+2),HL
+    task: ['Create two 32-bit numbers, each as two words: `total` holding 100000 and `amount` holding 50000.', 'Add `amount` to `total`.'],
+    starterCode: `        ORG 0x8000
+
+        ; define total and amount with DW after HALT
+
         HALT
-first:  DW 3392, 3      ; 200000
-second: DW 34464, 1     ; 100000
-difference: DW 0, 0`,
+`,
+    hints: hints(
+      ['Only the numbers differ from the example. The low word comes first.', '100000 is 1 x 65536 + 34464. 50000 fits in the low word, so its high word is 0.'],
+      'The loop-free add from the example with new numbers.',
+      `        ORG 0x8000
+        LD HL,(total)
+        LD DE,(amount)
+        ADD HL,DE       ; low words
+        LD (total),HL
+        LD HL,(total+2)
+        LD DE,(amount+2)
+        ADC HL,DE       ; high words and the carry
+        LD (total+2),HL
+        HALT
+total:  DW 34464, 1     ; 100000
+amount: DW 50000, 0     ; 50000`,
     ),
     tests: [
-      { name: '200000 - 100000', expect: { memory: { difference: [0xa0, 0x86, 1, 0], first: [0x40, 0x0d, 3, 0] } } },
-      { name: '65536 - 1', setup: { memory: { first: [0, 0, 1, 0], second: [1, 0, 0, 0] } }, expect: { memory: { difference: [0xff, 0xff, 0, 0] } } },
+      {"name": "100000 + 50000", "expect": {"memory": {"total": [240, 73, 2, 0]}}},
+      {"name": "a carry between the words", "setup": {"memory": {"total": [255, 255, 0, 0], "amount": [1, 0, 0, 0]}}, "expect": {"memory": {"total": [0, 0, 1, 0]}}},
     ],
   },
   {
@@ -303,17 +309,23 @@ start:  LD A,(start)    ; this instruction's own first byte
         caption: 'A ends as 0x3A, the byte that means LD A,(address).',
       },
     ],
-    task: ['Label your HALT stop, and load the byte stored there into B.'],
-    starterCode: START,
+    task: ['Label your `HALT` as `stop`, and load the byte stored there into A.'],
+    starterCode: `        ORG 0x8000
+
+        ; your code here
+
+        HALT
+`,
     hints: hints(
-      ['A label can name an instruction as well as data.', 'Load A from (stop), then copy it to B.'],
-      'Read the byte at the label on HALT.',
+      ['Write stop: at the start of the HALT line.', 'LD A,(stop) reads the byte at that label, as the example does with start.'],
+      'One load from the label.',
       `        ORG 0x8000
         LD A,(stop)
-        LD B,A
 stop:   HALT`,
     ),
-    tests: [{ name: 'the HALT byte', expect: { registers: { B: 0x76 } } }],
+    tests: [
+      {"name": "the HALT byte", "expect": {"registers": {"A": 118}}},
+    ],
   },
   {
     id: 'memory-map',

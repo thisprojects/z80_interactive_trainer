@@ -1,4 +1,4 @@
-import { START, startWith, startWithScreen, hints } from './helpers.js'
+import { START, startWith, hints } from './helpers.js'
 
 export default [
   {
@@ -129,36 +129,34 @@ msg:    DB "Hi!",0`,
         prints: 'Hi!',
       },
     ],
-    task: ['Create a string called msg holding Hello, Z80! and print it.', 'Then start a new line and print how many characters the string has, as a decimal number.'],
-    starterCode: startWithScreen('RST 0x10 prints a character'),
+    task: ['Create a string called `msg` holding `Hello, Z80!` and print it.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; define msg with DB after HALT
+
+        HALT
+`,
     hints: hints(
-      ['Put the text in memory after HALT with DB "...",0 and give it a label.', 'Point HL at the label, then loop: LD A,(HL), stop on zero with OR A and JR Z, print, INC HL. Count the characters in a register as you go.', 'Count in D, which RST 0x10 leaves alone. When the loop is over, copy D into C ready to print the number.'],
-      'The print loop, plus a counter that goes up once per character.',
+      ['Use the loop from the example with your own text.', 'End the string with a 0, so that the loop knows where to stop.'],
+      'The loop from the example.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
         LD HL,msg
-        LD D,0          ; character count
 next:   LD A,(HL)
         OR A
         JR Z,done
         RST 0x10
-        INC D           ; one more character
         INC HL
         JR next
-done:   LD A,13
-        RST 0x10        ; new line
-        LD C,D
-        LD B,0
-        CALL 0x2D2B
-        CALL 0x2DE3     ; print the count
-        HALT
+done:   HALT
 msg:    DB "Hello, Z80!",0`,
     ),
     tests: [
-      { name: 'Hello, Z80! has 11', expect: { output: 'Hello, Z80!\n11' } },
-      { name: 'a shorter string', setup: { memory: { msg: [72, 105, 33, 0] } }, expect: { output: 'Hi!\n3' } },
-      { name: 'an empty string', setup: { memory: { msg: [0] } }, expect: { output: '\n0' } },
+      {"name": "Hello, Z80!", "expect": {"output": "Hello, Z80!"}},
+      {"name": "a shorter string", "setup": {"memory": {"msg": [72, 105, 33, 0]}}, "expect": {"output": "Hi!"}},
     ],
   },
   {
@@ -286,28 +284,31 @@ keep:   INC HL
 data:   DB 23,4,91,17`,
       },
     ],
-    task: ['HL holds the address of a list and B its length. A 0 in the list means "no reading".', 'Leave in C the smallest value that is not 0. There is at least one.'],
-    starterCode: startWith('HL = first byte, B = count'),
+    task: ['HL holds the address of a list and B its length.', 'Leave the smallest value in C.'],
+    starterCode: `        ORG 0x8000
+
+        ; HL = first byte, B = count
+
+        HALT
+`,
     hints: hints(
-      ['Use the same loop, but skip an element altogether if it is 0.', 'OR A after loading the element sets Z when it is 0. Jump past the comparison then.'],
-      'Skip the zeros, and keep the smallest of the rest.',
+      ['Use the loop from the example. You do not need to remember where the value was.', 'Start C at 255 and change it when you find a smaller byte.'],
+      'The example without DE.',
       `        ORG 0x8000
-        LD C,255
+        LD C,255        ; the best so far
 next:   LD A,(HL)
-        OR A
-        JR Z,skip       ; no reading
         CP C
-        JR NC,skip      ; not smaller
+        JR NC,keep
         LD C,A
-skip:   INC HL
+keep:   INC HL
         DJNZ next
         HALT`,
     ),
-    tests: [[23, 0, 4, 17, 0], [0, 0, 9], [200], [255, 0]].map((list) => ({
-      name: list.join(', '),
-      setup: { registers: { HL: 0x9000, B: list.length }, memory: { 0x9000: list } },
-      expect: { registers: { C: Math.min(...list.filter(Boolean)) } },
-    })),
+    tests: [
+      {"name": "23, 4, 91, 17", "setup": {"registers": {"HL": 36864, "B": 4}, "memory": {"36864": [23, 4, 91, 17]}}, "expect": {"registers": {"C": 4}}},
+      {"name": "9, 8, 7", "setup": {"registers": {"HL": 36864, "B": 3}, "memory": {"36864": [9, 8, 7]}}, "expect": {"registers": {"C": 7}}},
+      {"name": "200", "setup": {"registers": {"HL": 36864, "B": 1}, "memory": {"36864": [200]}}, "expect": {"registers": {"C": 200}}},
+    ],
   },
   {
     id: 'checksum',
@@ -336,36 +337,31 @@ data:   DB 23,4,91,17,60`,
       },
       { type: 'tip', text: 'No small checksum catches every change. It is a test for damage, not proof.' },
     ],
-    task: ['HL holds the address of a block of B bytes. Just after the block are its two saved checksum bytes: the first total, then the second.', 'Set C to 1 if the block still matches both, else 0.'],
-    starterCode: startWith('HL = block, B = length; two saved totals follow'),
+    task: ['HL holds the address of a block of bytes and B its length.', 'Work out the two totals: the total of the bytes in D, and the total of the totals in E.'],
+    starterCode: `        ORG 0x8000
+
+        ; HL = first byte, B = length
+
+        HALT
+`,
     hints: hints(
-      ['Work out both totals as the example does. After the loop, HL points at the first saved byte.', 'CP works only on A, so copy each total into A before CP (HL). INC HL reaches the second saved byte.'],
-      'Work out both totals, then compare them one at a time.',
+      ['The example does this for its own list. HL and B are already set for you.', 'Start DE at 0, then use the loop from the example.'],
+      'The loop from the example.',
       `        ORG 0x8000
-        LD C,0
-        LD DE,0
+        LD DE,0         ; both totals start at 0
 next:   LD A,(HL)
         ADD A,D
-        LD D,A          ; D = total of the bytes
+        LD D,A
         ADD A,E
-        LD E,A          ; E = total of the totals
+        LD E,A
         INC HL
         DJNZ next
-        LD A,D
-        CP (HL)         ; first total
-        JR NZ,done
-        INC HL
-        LD A,E
-        CP (HL)         ; second total
-        JR NZ,done
-        LD C,1
-done:   HALT`,
+        HALT`,
     ),
     tests: [
-      { name: 'unchanged', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [23, 4, 91, 17, 60, 195, 242] } }, expect: { registers: { C: 1 } } },
-      { name: 'one byte changed', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [23, 4, 90, 17, 60, 195, 242] } }, expect: { registers: { C: 0 } } },
-      { name: 'only the first total differs', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [23, 4, 91, 17, 60, 196, 242] } }, expect: { registers: { C: 0 } } },
-      { name: 'two bytes swapped', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [4, 23, 91, 17, 60, 195, 242] } }, expect: { registers: { C: 0 } } },
+      {"name": "five bytes", "setup": {"registers": {"HL": 36864, "B": 5}, "memory": {"36864": [23, 4, 91, 17, 60]}}, "expect": {"registers": {"D": 195, "E": 242}}},
+      {"name": "one byte", "setup": {"registers": {"HL": 36864, "B": 1}, "memory": {"36864": [9]}}, "expect": {"registers": {"D": 9, "E": 9}}},
+      {"name": "totals that wrap", "setup": {"registers": {"HL": 36864, "B": 3}, "memory": {"36864": [200, 200, 200]}}, "expect": {"registers": {"D": 88, "E": 176}}},
     ],
   },
   {
@@ -397,30 +393,36 @@ list:   DB 9,3,7,1`,
       },
       { type: 'tip', text: 'To sort the whole list, make pass after pass until one of them swaps nothing. The challenge Sort It Out asks you to do that.' },
     ],
-    task: ['Create a list called marks holding 40, 75, 12, 99 and 63.', 'Make one pass from the last pair to the first, carrying the smallest value to the front.'],
-    starterCode: START,
+    task: ['Create a list called `marks` holding 40, 75, 12, 99 and 63.', 'Make one pass, so that the largest mark ends up last.'],
+    starterCode: `        ORG 0x8000
+
+        ; define marks with DB after HALT
+
+        HALT
+`,
     hints: hints(
-      ['Start HL at marks+4 and move down with DEC HL.', 'Load the right-hand value into A, step back, and CP (HL). Carry means the right one is smaller, so swap them.'],
-      'Walk backwards and swap when the right one is smaller.',
+      ['Use the pass from the example on your own list.', 'Five numbers make four pairs.'],
+      'The example with four pairs.',
       `        ORG 0x8000
-        LD HL,marks+4   ; the last element
-        LD B,4
-pair:   LD A,(HL)       ; the right one
-        DEC HL
-        CP (HL)
-        JR NC,fine      ; not smaller than the left one
-        LD E,(HL)       ; swap them
-        LD (HL),A
+        LD HL,marks
+        LD B,4          ; 5 marks, 4 pairs
+pair:   LD A,(HL)
         INC HL
-        LD (HL),E
+        CP (HL)
+        JR C,fine
+        JR Z,fine
+        LD E,(HL)
+        LD (HL),A
         DEC HL
+        LD (HL),E
+        INC HL
 fine:   DJNZ pair
         HALT
 marks:  DB 40,75,12,99,63`,
     ),
     tests: [
-      { name: 'the five marks', expect: { memory: { marks: [12, 40, 75, 63, 99] } } },
-      { name: 'descending input', setup: { memory: { marks: [5, 4, 3, 2, 1] } }, expect: { memory: { marks: [1, 5, 4, 3, 2] } } },
+      {"name": "the five marks", "expect": {"memory": {"marks": [40, 12, 75, 63, 99]}}},
+      {"name": "descending input", "setup": {"memory": {"marks": [5, 4, 3, 2, 1]}}, "expect": {"memory": {"marks": [4, 3, 2, 1, 5]}}},
     ],
   },
   {
@@ -563,37 +565,38 @@ digits: DB "42"`,
       },
       { type: 'tip', text: 'Text typed by a person may hold other characters. A real program checks each one before using it.' },
     ],
-    task: ['Create a zero-terminated string called number holding 207. Every character is a digit and the value is at most 255.', 'Leave its value in B.'],
-    starterCode: START,
+    task: ['Create a string called `number` holding the two digits `73`.', 'Leave its value, 73, in B.'],
+    starterCode: `        ORG 0x8000
+
+        ; define number with DB after HALT
+
+        HALT
+`,
     hints: hints(
-      ['Start the total at 0. For each digit: total = total x 10 + digit.', 'Times 10 is (x4 + x1) x2: copy to C, ADD A,A twice, ADD A,C, ADD A,A.'],
-      'Read, multiply the total by 10, add the digit.',
+      ['Follow the example, with your own two digits.', 'Turn the first digit into a number, multiply it by 10, then add the second.'],
+      'The example, with the answer copied to B.',
       `        ORG 0x8000
         LD HL,number
-        LD B,0          ; total
-next:   LD A,(HL)
-        OR A
-        JR Z,done
-        LD A,B
-        LD C,A
+        LD A,(HL)
+        SUB '0'         ; the tens
+        LD B,A
         ADD A,A
         ADD A,A
-        ADD A,C         ; x5
+        ADD A,B
         ADD A,A         ; x10
         LD B,A
+        INC HL
         LD A,(HL)
-        SUB '0'
+        SUB '0'         ; the units
         ADD A,B
         LD B,A
-        INC HL
-        JR next
-done:   HALT
-number: DB "207",0`,
+        HALT
+number: DB "73"`,
     ),
     tests: [
-      { name: '207', expect: { registers: { B: 207 } } },
-      { name: '9', setup: { memory: { number: [57, 0] } }, expect: { registers: { B: 9 } } },
-      { name: '255', setup: { memory: { number: [50, 53, 53, 0] } }, expect: { registers: { B: 255 } } },
+      {"name": "73", "expect": {"registers": {"B": 73}}},
+      {"name": "05", "setup": {"memory": {"number": [48, 53]}}, "expect": {"registers": {"B": 5}}},
+      {"name": "99", "setup": {"memory": {"number": [57, 57]}}, "expect": {"registers": {"B": 99}}},
     ],
   },
   {
@@ -628,26 +631,30 @@ target: DS 6`,
 text:   DB "hello"`,
       },
     ],
-    task: ['Create a five-byte block called source holding 1, 2, 3, 4 and 5 and a five-byte block called target.', 'Copy source into target in reverse order.'],
-    starterCode: START,
+    task: ['Create a five-byte block called `source` holding 1, 2, 3, 4 and 5, and a five-byte block called `target`.', 'Use `LDI` to copy `source` into `target`.'],
+    starterCode: `        ORG 0x8000
+
+        ; define source and target after HALT
+
+        HALT
+`,
     hints: hints(
-      ['Read source forwards and write target backwards, or the other way round.', 'LDI moves DE up by one, so DEC DE twice afterwards to end one lower. DEC DE changes no flags, so JP PE still sees what LDI left.'],
-      'LDI, then pull DE back by two.',
+      ['Use the first loop from the example.', 'Load BC with the number of bytes, which is 5.'],
+      'The example with five bytes.',
       `        ORG 0x8000
         LD HL,source
-        LD DE,target+4
+        LD DE,target
         LD BC,5
 next:   LDI
-        DEC DE
-        DEC DE          ; net move: one down
-        JP PE,next      ; DEC on a pair leaves P/V alone
+        JP PE,next
         HALT
 source: DB 1,2,3,4,5
 target: DS 5`,
     ),
+    requires: {"words": ["ldi"]},
     tests: [
-      { name: 'reversed', expect: { memory: { source: [1, 2, 3, 4, 5], target: [5, 4, 3, 2, 1] } } },
-      { name: 'other data', setup: { memory: { source: [9, 8, 7, 6, 0] } }, expect: { memory: { target: [0, 6, 7, 8, 9] } } },
+      {"name": "copied", "expect": {"memory": {"target": [1, 2, 3, 4, 5]}}},
+      {"name": "other data", "setup": {"memory": {"source": [9, 8, 7, 6, 0]}}, "expect": {"memory": {"target": [9, 8, 7, 6, 0]}}},
     ],
   },
 ]
