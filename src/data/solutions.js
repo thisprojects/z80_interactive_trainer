@@ -33,14 +33,11 @@ export const challengeSolutions = {
   "insert-gap": "        ORG 0x8000\n        ADD HL,BC\n        DEC HL\n        LD D,H\n        LD E,L\n        INC DE\n        LDDR\n        INC HL\n        LD (HL),0\n        HALT\n",
   "bit-reverse": "        ORG 0x8000\n        LD B,8\n        LD C,0\nloop:   RRA\n        RL C\n        DJNZ loop\n        LD A,C\n        HALT\n",
   "direction-table": "        ORG 0x8000\n        LD HL,table\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        ADD HL,DE\n        LD E,(HL)\n        INC HL\n        LD D,(HL)\n        EX DE,HL\n        JP (HL)\ntable:  DW up,down,left,right\nup:     DEC C\n        HALT\ndown:   INC C\n        HALT\nleft:   DEC B\n        HALT\nright:  INC B\n        HALT\n",
-  "frame-countdown": "        ORG 0x8000\n        LD A,2\n        CALL 0x1601\n        EI\n        LD B,3\nloop:   LD A,B\n        ADD A,'0'\n        RST 0x10\n        LD A,13\n        RST 0x10\n        HALT\n        DJNZ loop\n        DI\n        LD A,'G'\n        RST 0x10\n        LD A,'o'\n        RST 0x10\n        LD A,'!'\n        RST 0x10\n        HALT\n",
   "xor-checksum": "        ORG 0x8000\n        XOR A\nnext:   XOR (HL)\n        INC HL\n        DJNZ next\n        HALT\n",
-  "digit-value": "        ORG 0x8000\n        CALL to_digit\n        LD B,0\n        JR NC,done\n        LD B,1\ndone:   HALT\nto_digit:\n        SUB '0'\n        RET C\n        CP 10\n        CCF\n        RET\n",
   "even-parity": "        ORG 0x8000\n        OR A\n        JP PE,done\n        SET 7,A\ndone:   HALT\n",
   "divide-16": "        ORG 0x8000\n        XOR A\n        LD B,16\nstep:   ADD HL,HL\n        RLA\n        JR C,take\n        CP C\n        JR C,next\ntake:   SUB C\n        INC L\nnext:   DJNZ step\n        HALT\n",
   "add-unique": "        ORG 0x8000\n        LD E,A\n        LD A,(0x9000)\n        OR A\n        JR Z,append\n        LD C,A\n        LD B,0\n        LD HL,0x9001\n        LD A,E\n        CPIR\n        JR Z,ok\nappend: LD A,(0x9000)\n        CP 8\n        JR NC,full\n        LD C,A\n        LD B,0\n        LD HL,0x9001\n        ADD HL,BC\n        LD (HL),E\n        LD HL,0x9000\n        INC (HL)\nok:     LD B,0\n        HALT\nfull:   LD B,1\n        HALT\n",
   "bcd-add": "        ORG 0x8000\n        OR A\nnext:   LD A,(DE)\n        ADC A,(HL)\n        DAA\n        LD (HL),A\n        INC DE\n        INC HL\n        DJNZ next\n        HALT\n",
-  "bug-days": "        ORG 0x8000\n        DEC A\n        LD HL,days\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        LD A,(HL)\n        HALT\ndays:   DB 31,28,31,30,31,30\n        DB 31,31,30,31,30,31\n",
 }
 
 export const lessonSolutions = Object.fromEntries(lessons.map((l) => [l.id, l.hints.at(-1).code]))

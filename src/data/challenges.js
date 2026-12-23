@@ -100,7 +100,7 @@ loop:   ADD A,B         ; add the current B
     task: ['Leave B x C in register A.', 'Either number may be zero.', 'The product is never more than 255.'],
     explanation: 'The Z80 gives you only addition, so multiplication has to be built from simpler steps. Watch out for edge cases: either input may be zero.',
     starterCode: '        ORG 0x8000\n\n        ; B and C contain numbers\n\n        HALT\n',
-    uses: ['djnz', 'accumulate', 'guard-loops'],
+    uses: ['djnz', 'accumulate'],
     hints: [
       { title: 'Hint 1', body: 'Multiplication is repeated addition: start a running total at zero and add C to it, B times.' },
       { title: 'Hint 2', body: 'DJNZ decrements before it tests, so a counter of 0 makes the loop run 256 times.' },
@@ -663,7 +663,7 @@ done:   HALT
     task: ['B and C each hold a number from 0 to 255.', 'Leave B multiplied by C in the 16-bit register HL.'],
     explanation: 'The largest answer is 255 * 255 = 65025, which does not fit in a byte. The Z80 has no multiply instruction.',
     starterCode: '        ORG 0x8000\n\n        ; B and C contain numbers from 0 to 255\n\n        HALT\n',
-    uses: ['sixteen-bit', 'djnz', 'guard-loops'],
+    uses: ['sixteen-bit', 'djnz'],
     hints: [
       { title: 'Hint 1', body: 'Multiplication is repeated addition. Add C to a running 16-bit total, B times.' },
       { title: 'Hint 2', body: 'The running total must be 16 bits, so it lives in HL and C has to be widened into DE (with D = 0).' },
@@ -1122,48 +1122,6 @@ right:  INC B
     ],
   },
   {
-    id: 'frame-countdown',
-    title: 'Countdown, One Frame at a Time',
-    difficulty: 'intermediate',
-    category: 'output',
-    description: 'Count down on the screen, pausing for a frame after each number.',
-    task: ['Print 3, 2 and 1, each on its own line.', 'Wait for exactly one frame after printing each number.', 'Then print Go! and stop.'],
-    explanation: 'Waiting for the frame interrupt is how programs on the Spectrum time animations and delays.',
-    starterCode: '        ORG 0x8000\n        LD A,2\n        CALL 0x1601     ; open the main screen channel\n\n        ; RST 0x10 prints the character in A (13 = newline)\n\n        HALT\n',
-    uses: ['halt-wait', 'newlines', 'djnz'],
-    hints: [
-      { title: 'Hint 1', body: 'Digits are the characters 0 to 9: add the character \'0\' to a number from 0 to 9 to get its character code.' },
-      { title: 'Hint 2', body: 'HALT waits for the next frame only if interrupts are on, so turn them on with EI first. After the countdown, turn them off again and HALT to finish.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: "EI, a DJNZ loop that prints and halts, then DI and the message.",
-        code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        EI
-        LD B,3
-loop:   LD A,B
-        ADD A,'0'       ; the digit character
-        RST 0x10
-        LD A,13
-        RST 0x10        ; newline
-        HALT            ; wait one frame
-        DJNZ loop
-        DI
-        LD A,'G'
-        RST 0x10
-        LD A,'o'
-        RST 0x10
-        LD A,'!'
-        RST 0x10
-        HALT
-`,
-      },
-    ],
-    tests: [{ name: 'three numbers, three frames', expect: { output: lines(['3', '2', '1', 'Go!']), frames: 3 } }],
-  },
-  {
     id: 'xor-checksum',
     title: 'Has It Changed?',
     difficulty: 'intermediate',
@@ -1193,50 +1151,6 @@ next:   XOR (HL)
       { name: 'five bytes', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [23, 4, 91, 17, 60] } }, expect: { registers: { A: 23 ^ 4 ^ 91 ^ 17 ^ 60 } } },
       { name: 'one byte', setup: { registers: { HL: 0x9000, B: 1 }, memory: { 0x9000: [200, 99] } }, expect: { registers: { A: 200 } } },
       { name: 'pairs cancel', setup: { registers: { HL: 0x9100, B: 4 }, memory: { 0x9100: [7, 7, 255, 255, 3] } }, expect: { registers: { A: 0 } } },
-    ],
-  },
-  {
-    id: 'digit-value',
-    title: 'Is That a Digit?',
-    difficulty: 'intermediate',
-    category: 'subroutines',
-    description: 'Typed text arrives as characters. Before doing sums with it, a program must turn digit characters into numbers and reject everything else.',
-    task: ['Complete the subroutine to_digit. It is given a character in A.', 'For a digit, 0 to 9, return its value in A with the Carry flag clear.', 'For anything else, return with the Carry flag set. A may then hold anything.', 'Leave the main program as it is: it puts 1 in B when Carry is set.'],
-    explanation: 'The character for a digit is not the number it stands for. A flag is a convenient way for a subroutine to say that its input was no good.',
-    starterCode: '        ORG 0x8000\n        CALL to_digit\n        LD B,0          ; LD leaves the flags alone\n        JR NC,done\n        LD B,1          ; carry was set: not a digit\ndone:   HALT\n\nto_digit:\n        ; your code here\n        RET\n',
-    uses: ['carry-errors', 'ranges', 'subroutine'],
-    requires: { call: { label: 'to_digit', min: 1 } },
-    hints: [
-      { title: 'Hint 1', body: 'The digit characters are in a row, starting at \'0\'. Subtracting \'0\' turns them into 0 to 9.' },
-      { title: 'Hint 2', body: 'The subtraction sets Carry by itself for characters below the digits.' },
-      { title: 'Hint 3', body: 'CP 10 sets Carry for a good value, which is the wrong way round. CCF flips it.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Subtract \'0\', reject what went below zero, then reject 10 and above.',
-        code: `        ORG 0x8000
-        CALL to_digit
-        LD B,0
-        JR NC,done
-        LD B,1
-done:   HALT
-
-to_digit:
-        SUB '0'         ; '0' to '9' become 0 to 9
-        RET C           ; below '0': carry is already set
-        CP 10           ; carry set for 0 to 9...
-        CCF             ; ...so flip it
-        RET
-`,
-      },
-    ],
-    tests: [
-      { name: "'7'", setup: { registers: { A: 55 } }, expect: { registers: { A: 7, B: 0 } } },
-      { name: "'0'", setup: { registers: { A: 48 } }, expect: { registers: { A: 0, B: 0 } } },
-      { name: "'9'", setup: { registers: { A: 57 } }, expect: { registers: { A: 9, B: 0 } } },
-      { name: "'/' is just below", setup: { registers: { A: 47 } }, expect: { registers: { B: 1 } } },
-      { name: "':' is just above", setup: { registers: { A: 58 } }, expect: { registers: { B: 1 } } },
-      { name: "'x'", setup: { registers: { A: 120 } }, expect: { registers: { B: 1 } } },
     ],
   },
   {
@@ -1323,7 +1237,7 @@ next:   DJNZ step
     task: ['The byte at 0x9000 is the length of a list, and the entries start at 0x9001. The list holds at most 8.', 'If the value in A is not in the list, add it to the end and update the length.', 'Put 1 in B if the value is new but the list is full. Otherwise put 0 in B.'],
     explanation: 'A list that grows needs both a length and a limit, and an empty list is worth thinking about on its own.',
     starterCode: '        ORG 0x8000\n\n        ; A = value, length at 0x9000, entries from 0x9001\n\n        HALT\n',
-    uses: ['search', 'guard-loops'],
+    uses: ['search'],
     hints: [
       { title: 'Hint 1', body: 'Search the list first, and only add if the value is missing.' },
       { title: 'Hint 2', body: 'CPIR with BC = 0 searches 65,536 bytes, so skip the search when the list is empty.' },
@@ -1406,40 +1320,6 @@ next:   LD A,(DE)
       { name: 'one byte', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 1 }, memory: { 0x9000: [0x15, 0x77], 0x9100: [0x27] } }, expect: { memory: { 0x9000: [0x42, 0x77] } } },
       { name: 'carry all the way up', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 3 }, memory: { 0x9000: [0x99, 0x99, 0x00], 0x9100: [0x01, 0x00, 0x00] } }, expect: { memory: { 0x9000: [0x00, 0x00, 0x01] } } },
     ],
-  },
-  {
-    id: 'bug-days',
-    title: 'Bug Hunt: Days in the Month',
-    difficulty: 'intermediate',
-    category: 'memory',
-    description: 'This program should look up the number of days in a month, in a year that is not a leap year. It gives wrong answers.',
-    task: ['A holds a month number from 1 (January) to 12 (December).', 'Fix the program so that A ends up holding the number of days in that month.'],
-    explanation: 'A wrong answer from a table can come from the code that reads it or from the table itself. Try every month before you believe a fix.',
-    starterCode: '        ORG 0x8000\n        ; A = month number, 1 to 12\n        LD HL,days\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        LD A,(HL)       ; A = days in that month\n        HALT\ndays:   DB 31,28,31,30,31,30    ; January to June\n        DB 31,31,31,31,30,31    ; July to December\n        DB 0\n',
-    uses: ['lookup-tables', 'debugging'],
-    hints: [
-      { title: 'Hint 1', body: 'Work out by hand which byte is read when A is 1.' },
-      { title: 'Hint 2', body: 'Fixing the code may not be enough. Compare each entry in the table with a calendar.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Month 1 is at offset 0, so subtract 1. September also needs to be 30.',
-        code: `        ORG 0x8000
-        DEC A           ; month 1 is the first entry, at offset 0
-        LD HL,days
-        LD E,A
-        LD D,0
-        ADD HL,DE
-        LD A,(HL)
-        HALT
-days:   DB 31,28,31,30,31,30
-        DB 31,31,30,31,30,31    ; September has 30
-`,
-      },
-    ],
-    tests: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].map((days, i) => (
-      { name: `month ${i + 1}`, setup: { registers: { A: i + 1 } }, expect: { registers: { A: days } } }
-    )),
   },
 ]
 

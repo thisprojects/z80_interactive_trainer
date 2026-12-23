@@ -15,12 +15,7 @@ The modules run in this order, and a lesson may use anything taught before it:
 7. Arrays and strings: looping over arrays, strings, `LDIR`, `CPIR`, maximum and minimum, checksums, sorting, removing duplicates, comparing strings, text to number, `LDI`/`CPI`.
 8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, `EX DE,HL`, `EXX`, data after a `CALL` with `EX (SP),HL`, documenting routines, the stack pointer.
 9. Data structures: records, `IX`, stepping `IX` through a list of records, parameters on the stack, lookup tables, jump tables (`JP (HL)`), linked lists and queues (walking, removing, joining).
-10. Errors, debugging and planning: guarding loops, the carry flag as an error signal, bug hunting, error codes, passing errors up, fatal stops, memory and register dumps, assertions, planning.
-11. Waiting for the frame: `EI`, `HALT` as a one-frame wait, `DI` then `HALT` to finish.
-12. Screen, keyboard and sound: pixels, colour, ROM screen routines, keyboard ports and scanning, WAIT-KEY, border colour, beeper, bit-banging.
-13. Time and interrupts: T-states, the FRAMES counter, your own handler in interrupt mode 2.
-14. Assembler and tools: `HIGH`/`LOW`, macros, `IF`/`DEFL`, the real toolchain.
-15. Projects: two programs that combine the course.
+10. Time and interrupts: T-states, the FRAMES counter, your own handler in interrupt mode 2.
 
 Custom handlers need interrupt mode 2: in mode 1, and for the `RST` vectors, a real Spectrum has ROM at those addresses.
 

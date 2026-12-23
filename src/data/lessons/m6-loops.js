@@ -74,7 +74,7 @@ loop:   LD A,'*'
       },
       { type: 'text', text: '`DJNZ` is a relative jump, so the label must be close by.' },
       { type: 'text', text: 'To print a single digit, add the character code of `\'0\'` (48) to it: `ADD A,\'0\'` turns 3 into the character `\'3\'`, which `RST 0x10` can print. This works for 0 to 9, and it leaves B alone.' },
-      { type: 'tip', text: '`DJNZ` subtracts before it tests, so start with B at least 1. A later lesson shows how to guard against 0.' },
+      { type: 'tip', text: '`DJNZ` subtracts before it tests, so start with B at least 1. Starting at 0 would run the loop 256 times.' },
     ],
     task: ['Print twelve # characters on the first line.', 'Then print the digits 3, 2, 1, one per line, using the counter B itself as the digit to print.'],
     starterCode: startWithScreen('RST 0x10 prints the character in A', 'newline: LD A,13 / RST 0x10', 'digit: ADD A,\'0\' turns 0 to 9 into a character'),
@@ -157,7 +157,10 @@ done:   HALT`,
     module: 'Loops',
     intro: 'Many loops exist to build one answer: a total, a product, a power.',
     content: [
-      { type: 'text', text: 'Start the answer at 0 for a total, or 1 for a product, then change it once on each pass. Powers are repeated multiplication, and doubling is a single `ADD A,A`:' },
+      { type: 'text', text: 'To build an answer, give it a starting value, then change it once on each pass. A total starts at `0`. A product starts at `1`, because multiplying `0` by anything gives `0`.' },
+      { type: 'text', text: 'A power is a repeated product. In "2 to the power 3", 2 is the base and 3 is the exponent, so the answer is 1 times 2, times 2, times 2.' },
+      { type: 'text', text: 'In the program below, the base is built into the code: `ADD A,A` always doubles. B holds the exponent. A does not hold the base. It holds the answer so far, so it starts at `1`.' },
+      { type: 'table', head: ['Pass', 'A before', 'A after'], rows: [['1', '1', '2'], ['2', '2', '4'], ['3', '4', '8']] },
       { type: 'compare', high: 'result = 1\nfor i in range(3):\n    result = result * 2', z80: '        LD A,1\n        LD B,3\nloop:   ADD A,A\n        DJNZ loop' },
       {
         type: 'code',
@@ -177,10 +180,10 @@ loop:   ADD A,A         ; double
       },
       { type: 'tip', text: 'Tripling is "double, then add the original once more", so you need a spare register to remember the original value.' },
     ],
-    task: ['Register B holds an exponent from 1 to 5.', 'Put 3 to the power B in register A (3, 9, 27, 81 or 243).'],
-    starterCode: startWith('B contains a number from 1 to 5'),
+    task: ['This time the base is always 3. Register B holds the exponent, from 1 to 5.', 'Put 3 to the power B in register A (3, 9, 27, 81 or 243).'],
+    starterCode: startWith('B contains the exponent, from 1 to 5'),
     hints: hints(
-      ['Start A at 1 and multiply it by 3 once for every count in B.', 'To triple A, copy it to C, double A, then add C.'],
+      ['A holds the answer so far. Start it at 1 and multiply it by 3 once for every count in B.','To triple A, copy it to C, double A, then add C.'],
       'A loop of B passes, each one tripling A.',
       `        ORG 0x8000
         LD A,1

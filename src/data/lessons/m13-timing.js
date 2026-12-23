@@ -44,7 +44,8 @@ loop:   NOP             ; 4
     module: TIMING,
     intro: 'The Spectrum counts screen frames for you.',
     content: [
-      { type: 'text', text: 'You have used `HALT` to wait for a frame. The ROM\'s interrupt handler also adds one, every frame, to a three-byte counter at `0x5C78` called FRAMES. Read its low byte before and after a job and subtract: the difference is the time taken, in fiftieths of a second, up to 255.' },
+      { type: 'text', text: 'The display hardware sends the Z80 a signal, called an interrupt, 50 times a second: once for each screen frame. `EI` ("enable interrupts") lets it through, and `DI` ("disable interrupts") blocks it. With interrupts on, `HALT` does not end the program. It pauses until the next interrupt, so it waits for a frame.' },
+      { type: 'text', text: 'Each interrupt runs a routine in the ROM, called a handler. It adds one to a three-byte counter at `0x5C78` called FRAMES. Read its low byte before and after a job and subtract: the difference is the time taken, in fiftieths of a second, up to 255.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -59,6 +60,7 @@ loop:   NOP             ; 4
         DI
         HALT`,
       },
+      { type: 'tip', text: 'The trainer starts with interrupts off and ends at a `HALT` with them off, so finish with `DI` then `HALT`. A real Spectrum starts your program with them on, and you would end with `RET`.' },
     ],
     task: ['work is a subroutine that takes a while. Time it: leave in C the number of frames it took.', 'It changes A and B.'],
     starterCode: `        ORG 0x8000

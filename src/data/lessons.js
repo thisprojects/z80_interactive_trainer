@@ -16,13 +16,8 @@ import loops from './lessons/m6-loops.js'
 import arrays from './lessons/m7-arrays.js'
 import subroutines from './lessons/m8-subroutines.js'
 import structures from './lessons/m9-structures.js'
-import robust from './lessons/m10-robust.js'
-import interrupts from './lessons/m11-interrupts.js'
-import spectrum from './lessons/m12-spectrum.js'
 import timing from './lessons/m13-timing.js'
-import tools from './lessons/m14-tools.js'
-import projects from './lessons/m15-projects.js'
 
-const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...robust, ...interrupts, ...spectrum, ...timing, ...tools, ...projects]
+const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...timing]
 
 export default lessons
