@@ -575,7 +575,7 @@ show:   RST 0x10
     module: 'Loops',
     intro: 'Work through BCD numbers a byte at a time to handle any length, and print them without dividing.',
     content: [
-      { type: 'text', text: 'A long BCD number is stored two digits per byte, lowest pair first. Work through it a byte at a time, starting with the lowest. To subtract, use `SBC A,(HL)` then `DAA`. To add, use `ADC A,(HL)` then `DAA`.' },
+      { type: 'text', text: 'A long BCD number is stored two digits per byte, lowest pair first. Work through it a byte at a time, starting with the lowest. To subtract, use `SBC A,(HL)` then `DAA`. To add, use `ADC A,(HL)` then `DAA`.\nDE can be a second pointer: `LD A,(DE)` reads the byte at its address and `LD (DE),A` writes it.' },
       { type: 'text', text: '`INC HL`, `INC DE` and `DJNZ` leave Carry alone, so a borrow or a carry reaches the next byte. Clear Carry with `OR A` before the first one.' },
       {
         type: 'code',

@@ -67,93 +67,96 @@ ammo:   DB 6            ; the variable, starting at 6`,
     id: 'pointers',
     title: 'Pointers: HL and (HL)',
     module: 'Memory and data types',
-    intro: 'Put an address in HL and `(HL)` becomes the byte it points at. Move HL and you move along memory.',
+    intro: 'Put an address in HL and `(HL)` means the byte at that address. Move HL to reach the next byte.',
     content: [
-      { type: 'text', text: 'A pointer is a variable that holds an address, such as the address of another variable. On the Z80, `HL` is the pointer register. `LD HL,first` puts the address of the variable `first` in HL, and `(HL)` then means "the byte at the address in HL". You can read it with `LD A,(HL)` and write it with `LD (HL),A`.' },
-      { type: 'text', text: 'Because HL is a normal 16-bit number, `INC HL` moves the pointer to the next byte and `DEC HL` moves it back.' },
+      { type: 'text', text: 'A pointer is a memory address kept so that you can reach the byte stored there. On the Z80, you usually keep it in `HL`.' },
+      { type: 'text', text: '`DB` can list several numbers with commas between them, and they are stored side by side, one byte each. `LD HL,numbers` points HL at the first one.' },
+      { type: 'text', text: '`INC HL` adds 1 to the address, so HL points at the next byte. The same `ADD A,(HL)` then adds a different number each time.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD HL,first     ; HL = address of the variable first
+        LD HL,numbers   ; HL points at the 10
         LD A,(HL)       ; A = 10
-        INC HL          ; HL now points at the next byte
-        ADD A,(HL)      ; A = 10 + 20
-        LD (HL),A       ; store 30 over the 20
+        INC HL          ; HL points at the 20
+        ADD A,(HL)      ; A = 30
+        INC HL          ; HL points at the 30
+        ADD A,(HL)      ; A = 60
         HALT
-first:  DB 10           ; two byte variables, side by side
-second: DB 20`,
+numbers: DB 10,20,30`,
       },
-      { type: 'text', text: '`INC (HL)` and `DEC (HL)` change the byte HL points at directly, with no need to go through A. `BC` and `DE` can act as pointers too, but only to and from A: `LD A,(DE)` and `LD (BC),A`.' },
-      { type: 'tip', text: 'Do not confuse `LD A,(HL)` (the byte HL points at) with `LD A,H` (the top half of the pointer itself).' },
+      { type: 'tip', text: '`LD HL,numbers` loads the address of the first number. `(HL)` is the byte stored at the address in HL.' },
     ],
-    task: ['Create two byte variables side by side: `first` holding 5 and `second` holding 9.', 'Use HL to add them, and store the total in `first`.'],
-    starterCode: `        ORG 0x8000
-
-        ; define first and second with DB after HALT, side by side
-
-        HALT
-`,
+    task: ['Create a list called `prices` with `DB`, holding 5, 10, 15 and 20.', 'Use HL as a pointer to add all four together.', 'Leave the total in register A.'],
+    starterCode: startWith('define prices with DB after HALT'),
+    requires: { words: ['hl', 'inc'] },
     hints: hints(
-      ['This is the example again, but the total goes back into the first variable.', 'After the ADD, use DEC HL to point at first again, then LD (HL),A.'],
-      'Add as in the example, then step HL back before storing.',
+      ['This is the example with one more number.', 'Point HL at prices and load the first byte into A. Then use INC HL and ADD A,(HL) for each of the others.'],
+      'Load the first number, then step and add three times.',
       `        ORG 0x8000
-        LD HL,first
-        LD A,(HL)       ; A = first
+        LD HL,prices    ; HL points at the first price
+        LD A,(HL)
         INC HL
-        ADD A,(HL)      ; A = first + second
-        DEC HL          ; back to first
-        LD (HL),A
+        ADD A,(HL)      ; 5 + 10
+        INC HL
+        ADD A,(HL)      ; + 15
+        INC HL
+        ADD A,(HL)      ; + 20
         HALT
-first:  DB 5
-second: DB 9`,
+prices: DB 5,10,15,20`,
     ),
     tests: [
-      {"name": "5 + 9", "expect": {"memory": {"first": [14, 9]}}},
-      {"name": "other numbers", "setup": {"memory": {"first": [100, 20]}}, "expect": {"memory": {"first": [120, 20]}}},
+      { name: '5,10,15,20 gives 50', expect: { registers: { A: 50 }, memory: { prices: [5, 10, 15, 20] } } },
+      { name: '1,2,3,4 gives 10', setup: { memory: { prices: [1, 2, 3, 4] } }, expect: { registers: { A: 10 } } },
+      { name: '100,0,100,55 gives 255', setup: { memory: { prices: [100, 0, 100, 55] } }, expect: { registers: { A: 255 } } },
     ],
   },
   {
     id: 'arrays',
-    title: 'Arrays: one byte after another',
+    title: 'Arrays: choosing an element',
     module: 'Memory and data types',
-    intro: 'An array is just consecutive bytes. The start address plus the index gives you any element.',
+    intro: 'An array is a list of bytes side by side. Add an index to its start address to reach any element.',
     content: [
-      { type: 'text', text: '`DB` can list many values, and they are stored side by side. Element 0 is at the label, element 1 at the label plus 1, and so on. To reach element `i`, put the start in HL and step along with `INC HL` `i` times. For a bigger or variable index, put `i` in DE and use `ADD HL,DE` instead.' },
+      { type: 'text', text: 'Each entry in an array is called an element, and its index is its position, counting from 0. The address of an element is the start address plus its index.' },
+      { type: 'text', text: 'Repeating `INC HL` only works if you know the index as you write the program. When the index is a value in a register, put it in `DE` and use `ADD HL,DE`. A is one byte and DE is two, so copy A into E and set D to 0.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD A,2
-        CALL 0x1601     ; open the main screen channel
-        LD HL,table
-        INC HL
-        INC HL          ; HL = table + 2, the third element
-        LD A,(HL)       ; A = the character at index 2
-        RST 0x10        ; print it
+        LD A,(choice)   ; A = 2, the index we want
+        LD E,A
+        LD D,0          ; DE = 2
+        LD HL,table     ; HL = start of the array
+        ADD HL,DE       ; HL = table + 2
+        LD A,(HL)       ; A = 30
+        ADD A,1         ; A = 31, memory still holds 30
+        LD (HL),A       ; the array now holds 10,20,31,40
         HALT
-table:  DB 'A','B','C','D'`,
-        prints: 'C',
+choice: DB 2
+table:  DB 10,20,30,40`,
       },
-      { type: 'tip', text: 'Programmers count from 0, so the first element is index 0 and an array of 4 elements has indexes 0 to 3. `INC HL` is also how you walk along an array one element at a time.' },
+      { type: 'text', text: '`LD A,(HL)` only copies the byte into A, so changing A leaves the array alone. `LD (HL),A` goes the other way: it writes A to memory at the address in HL.' },
+      { type: 'tip', text: 'An array of 4 elements has indexes 0 to 3. Nothing stops you using a bigger index, which reads whatever byte comes after the array.' },
     ],
-    task: ['Create an array called scores holding the four bytes 10, 20, 30 and 40.', 'Put element 2 (the third one) into register A.', 'Then store the number 99 in element 3 (the last one).'],
-    starterCode: startWith('define the array scores with DB after HALT'),
+    task: ['Create an array called `scores` holding 10, 20, 30, 40 and 50.', 'Register A holds an index from 0 to 4.', 'Add 5 to the element at that index, and store it back in the array.'],
+    starterCode: startWith('A holds the index, from 0 to 4', 'define scores with DB after HALT'),
     hints: hints(
-      ['The array is a label followed by DB and four values, placed after HALT. Point HL at it with LD HL,scores.', 'Move HL along the array with INC HL (or ADD HL,DE). Read the third element, then move on one more byte to write the last.'],
-      'Define the array, step twice, read, step once more, write.',
+      ['Turn the index into a 16-bit number in DE before you change A.', 'Point HL at scores and use ADD HL,DE. Then read through HL, add 5 and write it back.'],
+      'Index into DE, add it to the start, then read, add and write.',
       `        ORG 0x8000
+        LD E,A
+        LD D,0          ; DE = the index
         LD HL,scores
-        INC HL
-        INC HL          ; HL points at element 2
+        ADD HL,DE       ; HL points at the chosen element
         LD A,(HL)       ; read it
-        INC HL          ; element 3
-        LD (HL),99      ; overwrite the last one
+        ADD A,5
+        LD (HL),A       ; write it back
         HALT
-scores: DB 10,20,30,40`,
+scores: DB 10,20,30,40,50`,
     ),
     tests: [
-      { name: '10,20,30,40', expect: { registers: { A: 30 }, memory: { scores: [10, 20, 30, 99] } } },
-      { name: '1,2,3,4', setup: { memory: { scores: [1, 2, 3, 4] } }, expect: { registers: { A: 3 }, memory: { scores: [1, 2, 3, 99] } } },
-      { name: '9,8,7,6', setup: { memory: { scores: [9, 8, 7, 6] } }, expect: { registers: { A: 7 }, memory: { scores: [9, 8, 7, 99] } } },
+      { name: 'index 2', setup: { registers: { A: 2 } }, expect: { memory: { scores: [10, 20, 35, 40, 50] } } },
+      { name: 'index 0, the first', setup: { registers: { A: 0 } }, expect: { memory: { scores: [15, 20, 30, 40, 50] } } },
+      { name: 'index 4, the last', setup: { registers: { A: 4 } }, expect: { memory: { scores: [10, 20, 30, 40, 55] } } },
+      { name: 'other scores', setup: { registers: { A: 3 }, memory: { scores: [1, 2, 3, 4, 5] } }, expect: { memory: { scores: [1, 2, 3, 9, 5] } } },
     ],
   },
   {
@@ -225,7 +228,7 @@ amount: DW 14464, 1         ; 80000 = 1 x 65536 + 14464`,
       },
       { type: 'tip', text: 'Use `ADD` for the low word and `ADC` for the high word, exactly as with bytes.' },
     ],
-    task: ['Create two 32-bit numbers, each as two words: `total` holding 100000 and `amount` holding 50000.', 'Add `amount` to `total`.'],
+    task: ['Create `total` as `DW 34464,1`, which is the 32-bit number 100000.', 'Create `amount` as `DW 50000,0`, which is 50000.', 'Add `amount` to `total`.'],
     starterCode: `        ORG 0x8000
 
         ; define total and amount with DW after HALT
@@ -233,7 +236,7 @@ amount: DW 14464, 1         ; 80000 = 1 x 65536 + 14464`,
         HALT
 `,
     hints: hints(
-      ['Only the numbers differ from the example. The low word comes first.', '100000 is 1 x 65536 + 34464. 50000 fits in the low word, so its high word is 0.'],
+      ['Only the numbers differ from the example. The low word comes first.', 'Add the low words first with ADD, then the high words with ADC so the carry is included.'],
       'The loop-free add from the example with new numbers.',
       `        ORG 0x8000
         LD HL,(total)
@@ -385,7 +388,7 @@ primes_len EQU $ - primes`,
       },
       { type: 'tip', text: 'The `EQU` line must come straight after the list, or whatever is in between gets counted too.' },
     ],
-    task: ['Create a text called motto holding Stay curious (with DB).', 'Put its length, counted by the assembler, in register B.'],
+    task: ['Use `DB` to store the text `"Stay curious"` and give it the label `motto`.', 'Put the length of the text in register B, and let the assembler count it.'],
     starterCode: START,
     hints: hints(
       ['Define motto after HALT, then an EQU line using $ straight after it.', 'motto_len EQU $ - motto, then LD B,motto_len.'],
