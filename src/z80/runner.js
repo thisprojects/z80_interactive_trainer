@@ -53,7 +53,7 @@ const MACHINE_CHECKS = [
 // The words in `required` that the source never uses outside comments and quoted text.
 export function missingWords(source, required) {
   const code = source.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|;.*$/gm, ' ')
-  const used = new Set(code.toLowerCase().match(/\$|\b[a-z_]\w*/g))
+  const used = new Set(code.toLowerCase().match(/\$|\b\w+/g))
   return required.filter((w) => !used.has(w.toLowerCase()))
 }
 

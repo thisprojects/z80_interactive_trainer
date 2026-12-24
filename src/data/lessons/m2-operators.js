@@ -404,7 +404,7 @@ export default [
         HALT`,
       },
     ],
-    task: ['Register A holds a number from 0 to 255.', 'Add 99 to it, then halve the whole sum, rounding down.', 'Leave the answer in register A.'],
+    task: ['Register A holds a number from 0 to 255.', 'Add 99 to it, then use a rotate to halve the whole sum, rounding down.', 'Leave the answer in register A.'],
     starterCode: startWith('A contains a number from 0 to 255', 'leave (A + 99) / 2 in A'),
     hints: hints(
       ['The sum can be bigger than 255, so it needs nine bits. After ADD, where is the ninth bit?', 'Halving the sum means shifting all nine bits right by one place.'],

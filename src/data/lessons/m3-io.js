@@ -136,4 +136,45 @@ export default [
       { name: 'B = 250', setup: { registers: { B: 250 } }, expect: { output: 'OK\n250' } },
     ],
   },
+  {
+    id: 'print-string',
+    title: 'Printing text in one call',
+    module: 'Printing to the screen',
+    intro: 'A ROM routine can print a whole piece of text, so you do not need a `RST 0x10` for every character.',
+    content: [
+      { type: 'text', text: '`CALL 0x203C` prints a run of characters from memory. Put the address of the first one in the register pair `DE`, and the number of characters in `BC`.' },
+      { type: 'text', text: '`DB` ("define byte") stores bytes in your program. `DB "Hello"` stores five, one character code each. A label is a name ending in a colon, such as `msg:`. It stands for the address at that point, so `LD DE,msg` puts the address of the H in DE.' },
+      { type: 'text', text: 'Put data after `HALT`, so the processor never tries to run it as instructions. Labels and `DB` are covered fully in the memory and data types lessons. Labels also mark places to jump to, in the control flow lessons.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD DE,msg       ; where the text starts
+        LD BC,5         ; how many characters
+        CALL 0x203C     ; prints Hello
+        HALT
+msg:    DB "Hello"`,
+        prints: 'Hello',
+      },
+      { type: 'tip', text: 'You count the characters yourself, and spaces count too. The memory and data types lessons show how the assembler can count them for you.' },
+      { type: 'tip', text: 'The routine changes A, BC, DE and the flags, so load DE and BC again before each call.' },
+    ],
+    task: ['Print the word `Spectrum` with `CALL 0x203C`.', 'Store the word with `DB`, after `HALT`.'],
+    starterCode: startWithScreen('CALL 0x203C prints BC characters starting at DE'),
+    requires: { words: ['0x203C'] },
+    hints: hints(
+      ['Give the text a label and define it with DB after HALT.', 'DE takes the label and BC takes the number of letters in the word.'],
+      'Point DE at the text, put 8 in BC and call the routine.',
+      `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD DE,word      ; where the text starts
+        LD BC,8         ; S p e c t r u m
+        CALL 0x203C     ; print it
+        HALT
+word:   DB "Spectrum"`,
+    ),
+    tests: [{ name: 'prints Spectrum', expect: { output: 'Spectrum' } }],
+  },
 ]
