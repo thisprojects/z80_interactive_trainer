@@ -27,7 +27,8 @@ loop:   LD A,'*'
       { type: 'tip', text: 'This counter stays in B because `RST 0x10` keeps BC, DE and HL. Printing a number does not: keep the counter in memory if the loop prints one.' },
       { type: 'tip', text: 'Check your loop at both ends. This one runs the body for counter values 0 to 4, exactly 5 times. Starting at 1 or comparing with a different number would give a different count.' },
     ],
-    task: ['Print ten `=` characters on one line.'],
+    task: ['Print the equals sign (`=`) ten times in a row, so the screen shows `==========`.', 'Use register B as the counter: start it at 0 and add 1 on each pass.', 'Use `CP` and a jump back to print one sign per pass, until B reaches 10.'],
+    requires: { words: ['cp'] },
     starterCode: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
