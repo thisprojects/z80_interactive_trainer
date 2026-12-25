@@ -7,7 +7,8 @@ export default [
     module: 'Arrays and strings',
     intro: 'Combine a pointer in HL with a counter in B to visit every element.',
     content: [
-      { type: 'text', text: 'Point HL at the first element, put the number of elements in B, and loop: work on `(HL)`, move on with `INC HL`, and let `DJNZ` count the elements. The array is processed one byte at a time, in order. Here each element is a single digit, so adding `\'0\'` turns it into a character that `RST 0x10` can print.' },
+      { type: 'text', text: 'The array is processed one byte at a time, in order. Here each element is a single digit, so adding `\'0\'` turns it into a character to print.' },
+      { type: 'text', text: 'To work through an array:\n1. Point HL at the first element.\n2. Load B with the number of elements.\n3. Work on `(HL)`.\n4. Move on with `INC HL`.\n5. Repeat with `DJNZ`.' },
       { type: 'compare', high: 'for x in list:\n    show(x)', z80: '        LD HL,list\n        LD B,3\nnext:   LD A,(HL)\n        ADD A,\'0\'\n        RST 0x10\n        INC HL\n        DJNZ next\n        HALT\nlist:   DB 7,8,9' },
       {
         type: 'code',
@@ -57,8 +58,9 @@ values: DB 3,5,7,9,11`,
     module: 'Arrays and strings',
     intro: 'Put a 0 after the last element, and a loop can find the end by itself, with no counter.',
     content: [
-      { type: 'text', text: 'A counter in B works when you know the length in advance. If you add or remove an element you must remember to change the count too. Another way is to end the array with a 0 byte, a "terminator", so the data marks its own end.\nThe loop reads each element and tests it. If it is 0 the array is finished. Otherwise it works on the element and moves on.' },
-      { type: 'text', text: '`OR A` does not change A, but it sets the Zero flag when A is 0. So `LD A,(HL)` then `OR A` then `JR Z,done` stops the loop at the terminator. The catch is that 0 can no longer be a real element, because it would end the array early.' },
+      { type: 'text', text: 'A counter in B works when you know the length. Another way is to end the array with a 0 byte, a "terminator", so the data marks its own end.' },
+      { type: 'text', text: '`OR A` keeps A and sets Zero when A is 0. So 0 can no longer be a real element.' },
+      { type: 'text', text: 'To loop up to a terminator:\n1. Point HL at the first element.\n2. Read it with `LD A,(HL)`.\n3. Test it with `OR A`, and leave with `JR Z,done`.\n4. Work on the element.\n5. Move on with `INC HL` and go back with `JR`.' },
       { type: 'compare', high: 'i = 0\nwhile list[i] != 0:\n    show(list[i])\n    i += 1', z80: '        LD HL,list\nnext:   LD A,(HL)\n        OR A\n        JR Z,done\n        ADD A,\'0\'\n        RST 0x10\n        INC HL\n        JR next\ndone:   HALT\nlist:   DB 7,8,9,0' },
       {
         type: 'code',
@@ -112,6 +114,7 @@ nums:   DB 4,9,15,2,0`,
     intro: 'A string is an array of characters, so the 0 terminator you have just met works for text too.',
     content: [
       { type: 'text', text: '`DB "text"` stores the character codes of the text, one byte each, and you add the 0 yourself. The print loop is the one from the last lesson, with one step fewer: each byte is already a character, so there is no `\'0\'` to add.' },
+      { type: 'text', text: 'To print a string:\n1. Point HL at the text.\n2. Read a character with `LD A,(HL)`.\n3. Stop at the 0, using `OR A` and `JR Z`.\n4. Print it with `RST 0x10`.\n5. Move on with `INC HL` and repeat.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -165,7 +168,8 @@ msg:    DB "Hello, Z80!",0`,
     module: 'Arrays and strings',
     intro: '`LDIR` ("load, increment, repeat") copies a whole block in one instruction.',
     content: [
-      { type: 'text', text: 'Copying memory byte by byte with a loop works, but the Z80 has a block instruction that does it all. Set `HL` to the source address, `DE` to the destination and `BC` to the number of bytes, then `LDIR` ("load, increment, repeat") copies them all, leaving BC at 0. In the example, `DS 3` ("define space") reserves three bytes, each holding 0.' },
+      { type: 'text', text: 'The Z80 has a block instruction that copies without a loop of your own. `LDIR` ("load, increment, repeat") leaves BC at 0. In the example, `DS 3` ("define space") reserves three zero bytes.' },
+      { type: 'text', text: 'To copy a block:\n1. Point HL at the source.\n2. Point DE at the destination.\n3. Put the number of bytes in BC.\n4. Copy with `LDIR`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -211,7 +215,8 @@ target: DS 6`,
     module: 'Arrays and strings',
     intro: '`CPIR` ("compare, increment, repeat") scans a block for a value in A without a loop.',
     content: [
-      { type: 'text', text: 'Put the value to find in `A`, the start of the block in `HL` and the number of bytes to search in `BC`. Then run `CPIR` ("compare, increment, repeat"). It stops at the first byte equal to A, or when BC runs out.\nIf it found the value, the Zero flag is set and HL is one past it. If not, Zero is clear.' },
+      { type: 'text', text: '`CPIR` ("compare, increment, repeat") stops at the first byte equal to A, or when BC runs out.\nIf it found the value, Zero is set and HL is one past it. If not, Zero is clear.' },
+      { type: 'text', text: 'To search a block:\n1. Put the value to find in A.\n2. Point HL at the block.\n3. Put its length in BC.\n4. Search with `CPIR`.\n5. Use `JR NZ` to handle "not found".' },
       { type: 'compare', high: 'if 30 in data:\n    show("Y")', z80: '        LD A,30\n        CPIR\n        JR NZ,missing\n        ; found it\nmissing:' },
       {
         type: 'code',
@@ -263,8 +268,9 @@ text:   DB "Hello*Z80"`,
     module: 'Arrays and strings',
     intro: 'Keep the best value seen so far, and replace it when you find a better one.',
     content: [
-      { type: 'text', text: 'To find the smallest byte in a list, keep the best so far in C. Start it at 255, which any byte can match or beat. Look at each element in turn, and if it is smaller, it becomes the new best. For the largest, start at 0 and turn the test round.' },
+      { type: 'text', text: 'Keep the best so far in C. Any byte can match or beat 255. For the largest, start at 0 and turn the test round.' },
       { type: 'text', text: 'It is often useful to know where the best one was too. This example keeps its address in DE.' },
+      { type: 'text', text: 'To find the smallest byte:\n1. Start the best so far at 255 in C.\n2. Read an element with `LD A,(HL)`.\n3. Compare it with `CP C`.\n4. If it is smaller, keep it with `LD C,A`.\n5. Move on with `INC HL` and `DJNZ`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -317,8 +323,9 @@ keep:   INC HL
     intro: 'Boil a block down to a couple of bytes, so you can tell later whether it has changed.',
     content: [
       { type: 'text', text: 'A checksum is worked out from the data while it is known to be good, and kept. Later you work it out again: a different answer means something changed.' },
-      { type: 'text', text: 'The simplest one adds up the bytes, letting the total wrap round. It cannot tell when two bytes have swapped places, because the total is the same. Keeping a second total fixes that: after each byte, add the first total to the second. Now the order matters.' },
+      { type: 'text', text: 'The simplest one adds up the bytes, letting the total wrap round. It cannot tell when two bytes swap places. A second total, the sum of the first totals, makes the order matter.' },
       { type: 'table', head: ["Bytes", "First total", "Second total"], rows: [["3 then 5", "3, 8", "3, 11"], ["5 then 3", "5, 8", "5, 13"]] },
+      { type: 'text', text: 'To work out both totals:\n1. Set DE to 0.\n2. Read a byte with `LD A,(HL)`.\n3. Add it to the first total in D, using `ADD`.\n4. Add D to the second total in E.\n5. Move on with `INC HL` and `DJNZ`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -372,6 +379,7 @@ next:   LD A,(HL)
     content: [
       { type: 'text', text: 'Walk the list, comparing each element with the one after it, and swap a pair that is the wrong way round. This trip is called a pass. A list of N elements has N - 1 pairs to compare.' },
       { type: 'text', text: 'After one pass in ascending order, the largest value has reached the end. The rest may still be out of order.' },
+      { type: 'text', text: 'For each pair in a pass:\n1. Read the left value with `LD A,(HL)`.\n2. Move to the right one with `INC HL`.\n3. Compare them with `CP (HL)`.\n4. Swap them if the left is larger.\n5. Repeat with `DJNZ`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -431,7 +439,8 @@ marks:  DB 40,75,12,99,63`,
     module: 'Arrays and strings',
     intro: 'Reserve room, keep the length in memory, and check for room before you write.',
     content: [
-      { type: 'text', text: 'A list cannot grow by itself. Reserve space with `DS n` (n zero bytes) and keep the current length in a byte of its own, since it changes while the program runs. To add a value, write it at `list + length` and add 1 to the length with `INC (HL)`. Nothing stops you writing past the end, so compare the length with the room first.' },
+      { type: 'text', text: 'A list cannot grow by itself. Reserve space with `DS n` (n zero bytes) and keep the length in its own byte. Nothing stops you writing past the end.' },
+      { type: 'text', text: 'To add a value to a list:\n1. Read the length with `LD A,(length)`.\n2. Stop if it is full, using `CP` and `JR NC`.\n3. Add the length to the list address with `ADD HL,DE`.\n4. Store the value with `LD (HL),n`.\n5. Add 1 to the length with `INC (HL)`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -486,8 +495,9 @@ list:   DS 6`,
     module: 'Arrays and strings',
     intro: 'Walk two strings side by side. Where you stop decides which question you are answering.',
     content: [
-      { type: 'text', text: 'Point DE at one string and HL at the other. Read a character with `LD A,(DE)` and compare it with `CP (HL)`. If they differ, stop. Otherwise move both pointers on.' },
+      { type: 'text', text: 'Two strings are compared one pair of characters at a time.' },
       { type: 'text', text: 'This example asks whether `text` starts with `word`. The answer is yes if `word` runs out before any difference is found. It does not matter that `text` carries on.' },
+      { type: 'text', text: 'To compare two strings:\n1. Point DE at one and HL at the other.\n2. Read a character with `LD A,(DE)`.\n3. Stop at the end, using `OR A`.\n4. Compare with `CP (HL)`, and stop if they differ.\n5. Move on with `INC DE` and `INC HL`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -544,6 +554,7 @@ right:  DB "ample",0`,
     content: [
       { type: 'text', text: 'Subtract `\'0\'` to turn a digit character into its value. The digits sit in order in the character set, so `\'7\' - \'0\'` is 7.' },
       { type: 'text', text: 'For a number of several digits, work left to right: multiply the total so far by 10, then add the next digit. There is no multiply instruction, so times 10 is built from additions: four times the value, plus the value, then doubled.' },
+      { type: 'text', text: 'To convert two digits:\n1. Read the first with `LD A,(HL)`.\n2. Turn it into a value with `SUB \'0\'`.\n3. Multiply it by 10, using `ADD`.\n4. Read the second digit and `SUB \'0\'`.\n5. Add the two with `ADD A,B`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -605,7 +616,8 @@ number: DB "73"`,
     module: 'Arrays and strings',
     intro: 'The block instructions have single-step and backwards forms.',
     content: [
-      { type: 'text', text: '`LDI` ("load, increment") copies one byte from (HL) to (DE), moves both up and counts BC down. `LDD` ("load, decrement") does the same moving down. After either, P/V has a third job: it is set while BC is not yet 0, so `JP PE` means "more to do". That lets you do work between bytes, such as stopping at a terminator.' },
+      { type: 'text', text: '`LDI` ("load, increment") copies one byte from (HL) to (DE), moves both up and counts BC down. `LDD` moves down. Afterwards P/V is set while BC is not 0, so you can do work between bytes.' },
+      { type: 'text', text: 'To copy with `LDI`:\n1. Point HL at the source and DE at the destination.\n2. Put the count in BC.\n3. Copy one byte with `LDI`.\n4. Go back with `JP PE` while BC is not 0.' },
       {
         type: 'code',
         code: `        ORG 0x8000

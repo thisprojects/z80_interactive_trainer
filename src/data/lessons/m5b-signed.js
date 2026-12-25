@@ -13,8 +13,9 @@ export default [
         head: ['Bits', 'Unsigned', 'Signed'],
         rows: [['`%00000101`', '4 + 1 = 5', '4 + 1 = 5'], ['`%10000000`', '128', '-128'], ['`%11111011`', '128 + 123 = 251', '-128 + 123 = -5']],
       },
-      { type: 'text', text: 'So bit 7 is 1 for every negative number. A negative number is stored as 256 minus its size, so -5 is the byte 251. This is called two\'s complement. Its strength is that `ADD` and `SUB` work on signed numbers without any change.' },
+      { type: 'text', text: 'So bit 7 is 1 for every negative number. This system is called two\'s complement. `ADD` and `SUB` work on it without any change.' },
       { type: 'text', text: 'The two ends of the range join up. Counting up from 127 gives -128, and counting up from -1 gives 0. This is called wraparound.' },
+      { type: 'text', text: 'To find the byte for a negative number:\n1. Take its size, such as 5 for -5.\n2. Subtract it from 256, which gives 251.\n3. Or write `LD A,-5` and let the assembler work it out.\n4. To change the sign of A, use `NEG`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -52,6 +53,7 @@ export default [
         head: ['Start with -8', 'Bits', 'Reads as'],
         rows: [['before', '`%11111000`', '-8'], ['after `SRA`', '`%11111100`', '-4'], ['after `SRL`', '`%01111100`', '124']],
       },
+      { type: 'text', text: 'To halve a signed number:\n1. Put it in a register.\n2. Shift it right with `SRA`.\n3. Repeat `SRA` once for each further halving.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -96,6 +98,7 @@ export default [
         rows: [['`M`', 'minus', 'S is set: negative'], ['`P`', 'plus', 'S is clear: zero or positive']],
       },
       { type: 'text', text: 'Use them as `JP M,label` and `JP P,label`. They work with `JP` but not with `JR`.\n`LD` changes no flags. To test a number you have only loaded, use `OR A`, which sets the flags from A and leaves A as it was.' },
+      { type: 'text', text: 'To test whether A is below zero:\n1. Set the flags, using `OR A` if A was only loaded.\n2. Use `JP M` to jump if it is negative.\n3. Write the code for zero or more next.\n4. End that branch with `JR`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -150,6 +153,7 @@ done:   HALT`,
         rows: [['30 + 20', '50', 'clear', 'clear'], ['-30 + -20', '-50', 'set', 'clear'], ['100 + 100', '-56', 'set', 'set'], ['-100 + -100', '56', 'clear', 'set']],
       },
       { type: 'text', text: 'When P/V is set, S is the wrong way round. So check P/V first. `JP PE` jumps on overflow and `JP PO` jumps when there was none. These are the conditions you used for parity.' },
+      { type: 'text', text: 'To check a signed sum:\n1. Put one number in A.\n2. Add or subtract with `ADD` or `SUB`.\n3. Straight away, use `JP PE` to handle overflow.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -199,7 +203,7 @@ done:   HALT`,
         head: ['A and B', 'S', 'P/V', 'A less than B?'],
         rows: [['3 and 5', 'set', 'clear', 'yes'], ['5 and 3', 'clear', 'clear', 'no'], ['-100 and 100', 'clear', 'set', 'yes'], ['100 and -100', 'set', 'set', 'no']],
       },
-      { type: 'text', text: 'So the test takes two steps:\n1. Check P/V.\n2. With no overflow, A is less when S is set. With overflow, A is less when S is clear.' },
+      { type: 'text', text: 'So the test is:\n1. Compare with `CP`.\n2. Check P/V with `JP PE`.\n3. With no overflow, `JP M` means less.\n4. With overflow, `JP P` means less.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -257,7 +261,7 @@ done:   HALT`,
         head: ['Signed byte', 'Bit 7', 'H must be', 'HL'],
         rows: [['5', '0', '`0x00`', '`0x0005`'], ['-5', '1', '`0xFF`', '`0xFFFB`']],
       },
-      { type: 'text', text: 'Two instructions make H from bit 7:\n1. `RLA` moves bit 7 of A into Carry.\n2. `SBC A,A` works out A minus A minus Carry. That leaves 0 if Carry was clear, and 255 if it was set.' },
+      { type: 'text', text: 'To widen the byte in A into HL:\n1. Copy it into L with `LD L,A`.\n2. Move bit 7 into Carry with `RLA`.\n3. Use `SBC A,A`, which gives 0 or 255 to match Carry.\n4. Copy that into H with `LD H,A`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

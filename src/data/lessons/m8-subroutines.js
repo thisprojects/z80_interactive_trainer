@@ -7,7 +7,8 @@ export default [
     module: 'Subroutines',
     intro: 'A subroutine is a named piece of code you can run from anywhere and return from, like a function.',
     content: [
-      { type: 'text', text: 'Give a block of code a label and end it with `RET`. `CALL label` runs it, and when it reaches `RET` the processor comes back to the instruction after the `CALL`. Write each subroutine once and call it as often as you like.' },
+      { type: 'text', text: 'A subroutine is a block of code that you write once and run as often as you like. `RET` sends the processor back to the instruction after the `CALL`.' },
+      { type: 'text', text: 'To make and use a subroutine:\n1. Put it after `HALT`, under a label.\n2. Write its instructions.\n3. End it with `RET`.\n4. Run it with `CALL` and the label.' },
       { type: 'compare', high: 'def bang():\n    show("!")\n\nbang()\nbang()', z80: '        CALL bang\n        CALL bang\n        HALT\nbang:   LD A,\'!\'\n        RST 0x10\n        RET' },
       {
         type: 'code',
@@ -53,6 +54,7 @@ double: ADD A,A         ; A = A * 2
     intro: 'Subroutines take their inputs and give their answers in registers. Agree on which, and write it down.',
     content: [
       { type: 'text', text: 'The Z80 has no parameter lists. Instead you decide which registers carry the inputs and which carries the answer, and describe that in a comment above the subroutine. A common habit is inputs in `A` and `B`, answer in `A`.' },
+      { type: 'text', text: 'To pass values to a subroutine:\n1. Choose registers for the inputs and the answer.\n2. Write them in a comment above it.\n3. Load the inputs with `LD`.\n4. Use `CALL`, then read the answer.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -111,8 +113,9 @@ average:
     module: 'Subroutines',
     intro: 'The stack is a pile of 16-bit values in memory. Push to save a register pair, pop to get it back.',
     content: [
-      { type: 'text', text: 'The processor keeps a pile of 16-bit values in memory called the stack. `PUSH rr` puts a register pair on top and `POP rr` takes the top one off into a pair. It is last in, first out, like a stack of plates. A register called `SP`, the stack pointer, holds the address of the value on top. `PUSH` and `POP` work on `BC`, `DE`, `HL` and `AF`.' },
+      { type: 'text', text: 'The stack is a pile of 16-bit values in memory. The last value pushed is the first popped. `SP`, the stack pointer, holds the address of the top. `PUSH` and `POP` work on `BC`, `DE`, `HL` and `AF`.' },
       { type: 'text', text: '`CALL` uses the same stack to remember where to return to, and `RET` pops it. That is why your pushes and pops must balance inside a subroutine: a stray extra push makes `RET` jump to the wrong place.' },
+      { type: 'text', text: 'To save a value and get it back:\n1. Put it in a register pair.\n2. Save it with `PUSH BC`.\n3. Use the registers for something else.\n4. Restore it with `POP BC`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -147,7 +150,8 @@ average:
     module: 'Subroutines',
     intro: 'A subroutine shares its registers with the program that called it. Save what you change, restore it before `RET`.',
     content: [
-      { type: 'text', text: 'There are only a few registers, so a subroutine often needs the same ones its caller is using. If it changes one without saying so, the caller finds a different value afterwards and the bug is hard to see. The polite fix: `PUSH` the registers you will change at the top, and `POP` them (in reverse) just before `RET`.' },
+      { type: 'text', text: 'A subroutine often needs the same registers as its caller. If it changes one without saying so, the bug is hard to see.' },
+      { type: 'text', text: 'To protect the registers of the caller:\n1. `PUSH` each pair you will change, at the top.\n2. Do the work.\n3. `POP` them in reverse order.\n4. End with `RET`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -207,7 +211,8 @@ more:   LD A,'*'
     module: 'Subroutines',
     intro: 'HL is the pair most instructions work with, so you often calculate in DE and then swap. `EX DE,HL` ("exchange") does it in one instruction.',
     content: [
-      { type: 'text', text: 'Of the three register pairs, HL is the most capable. Any register can be read or written through `(HL)`, and `ADD HL,rr`, `SBC HL,rr` and `JP (HL)` all work on it. DE can address memory only through `LD A,(DE)` and `LD (DE),A`. So when an address, or a number you want to add to, ends up in DE, you move it into HL. `EX DE,HL` swaps the two pairs in one instruction, which is much shorter than pushing and popping.' },
+      { type: 'text', text: 'HL is the most capable pair. It works with any register through `(HL)`, and with `ADD HL,rr`, `SBC HL,rr` and `JP (HL)`. `EX DE,HL` moves a value from DE into it, without pushing and popping.' },
+      { type: 'text', text: 'To use an address held in DE as HL:\n1. Swap the pairs with `EX DE,HL`.\n2. Use HL, such as with `LD A,(HL)`.\n3. Swap back with `EX DE,HL` if you need to.' },
       { type: 'compare', high: 'hl, de = de, hl', z80: 'EX DE,HL' },
       {
         type: 'code',
@@ -240,7 +245,8 @@ more:   LD A,'*'
     module: 'Subroutines',
     intro: 'The Z80 has a hidden second set of registers. `EXX` ("exchange all") swaps to it in one instruction.',
     content: [
-      { type: 'text', text: 'Besides `BC`, `DE` and `HL`, the Z80 has a second hidden set called the shadow registers, written `BC\'`, `DE\'` and `HL\'`. `EXX` swaps the visible three pairs with the shadow ones in a single instruction.\nThe first `EXX` hands you a fresh set to work in. The second brings your originals back, untouched. `EX AF,AF\'` does the same for `A` and the flags.' },
+      { type: 'text', text: 'The Z80 has a hidden second set, the shadow registers `BC\'`, `DE\'` and `HL\'`. `EXX` swaps the visible pairs with them. A is not swapped, so it can carry a result back. `EX AF,AF\'` swaps A and the flags.' },
+      { type: 'text', text: 'To borrow the spare registers:\n1. Swap to them with `EXX`.\n2. Use BC, DE and HL freely.\n3. Swap back with `EXX`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -290,7 +296,8 @@ more:   LD A,'*'
     module: 'Subroutines',
     intro: 'A subroutine can read data written straight after the `CALL`, because the return address points at it.',
     content: [
-      { type: 'text', text: '`CALL` pushes the address of whatever comes next. Usually that is the next instruction, but you can put data there instead, as long as the subroutine moves the return address past it. `EX (SP),HL` swaps HL with the top of the stack: HL now points at the data, and the old HL is parked on the stack. Read the data with HL, then swap again. That restores HL and leaves the new return address for `RET`.' },
+      { type: 'text', text: '`CALL` pushes the address of whatever comes next. You can put data there, if the subroutine moves the return address past it. The second swap also restores the old HL.' },
+      { type: 'text', text: 'Inside the subroutine:\n1. Swap with `EX (SP),HL`, so HL points at the data.\n2. Read a byte with `LD A,(HL)`, then `INC HL`.\n3. Repeat until the 0 has been passed.\n4. Swap back with `EX (SP),HL`.\n5. Return with `RET`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -360,6 +367,7 @@ done:   EX (SP),HL
     content: [
       { type: 'text', text: 'Assembly has no function signature, so write one in a comment: what the routine does, its inputs, its outputs and what it changes. A common habit is HL for the address to read, DE for the address to write and BC for a count, which is what the block instructions expect.' },
       { type: 'text', text: 'Keep a routine\'s temporary values in registers or on the stack, not at a fixed address. A routine can sometimes be run again before its first run has finished (an interrupt can cause this), and the second run would overwrite a fixed address.' },
+      { type: 'text', text: 'To write a reusable routine:\n1. Write a comment that says what it does.\n2. List its inputs, outputs and changed registers.\n3. Keep temporary values in registers or on the stack.\n4. End it with `RET`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -418,7 +426,8 @@ data:   DB 10,20,30`,
     module: 'Subroutines',
     intro: 'SP can be stored and reloaded, which lets a program leave from deep inside nested calls.',
     content: [
-      { type: 'text', text: '`LD (address),SP` stores the stack pointer and `LD SP,(address)` brings it back. `LD SP,HL` sets it from HL. Save SP at the start of a job and, if something goes wrong several calls deep, restoring it throws all the return addresses away at once. Then jump to where you want to carry on.' },
+      { type: 'text', text: '`LD (address),SP` stores the stack pointer and `LD SP,(address)` brings it back. `LD SP,HL` sets it from HL. Restoring SP throws away all the later return addresses at once.' },
+      { type: 'text', text: 'To jump out of nested calls:\n1. Save SP with `LD (saved),SP` before the job.\n2. When needed, restore it with `LD SP,(saved)`.\n3. Jump to where you want to carry on with `JR`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

@@ -8,6 +8,7 @@ export default [
     intro: 'Jump backwards to repeat code. A counter and a compare decide when to stop.',
     content: [
       { type: 'text', text: 'A loop is a conditional jump that goes backwards. Keep a counter in a register, do the work, change the counter, then compare it and jump back to the label if you are not finished.' },
+      { type: 'text', text: 'To repeat something five times:\n1. Set the counter with `LD B,0`.\n2. Label the first line of the body.\n3. Add 1 with `INC B`.\n4. Compare using `LD A,B` and `CP 5`.\n5. Jump back with `JR NZ`.' },
       { type: 'compare', high: 'for i in range(5):\n    show("*")', z80: "        LD B,0\nloop:   LD A,'*'\n        RST 0x10\n        INC B\n        LD A,B\n        CP 5\n        JR NZ,loop" },
       {
         type: 'code',
@@ -62,7 +63,8 @@ loop:   LD A,'='
     module: 'Loops',
     intro: 'Counting a number of repeats is so common that the Z80 has one instruction for it.',
     content: [
-      { type: 'text', text: '`DJNZ label` ("decrement B and jump if not zero") means "decrement B, and jump to the label if B is not zero". Load B with the number of repeats, put the body at the label, and finish with `DJNZ`. B counts down, so inside the loop it takes the values n, n-1, ... 1.' },
+      { type: 'text', text: '`DJNZ label` ("decrement B and jump if not zero") takes 1 from B, then jumps to the label if B is not 0. So inside the loop B counts down from n to 1.' },
+      { type: 'text', text: 'To repeat something with `DJNZ`:\n1. Load B with the number of repeats.\n2. Label the first line of the body.\n3. Write the body, without changing B.\n4. End with `DJNZ` and the label.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -111,8 +113,9 @@ loop:   LD A,'#'
     module: 'Loops',
     intro: 'Sometimes you do not know in advance how many times to repeat. Test at the top and stop when the test fails.',
     content: [
-      { type: 'text', text: 'A `while` loop checks its condition before every pass, so the body may run zero times. Put the test at the top of the loop with a conditional jump out, and a plain `JR` back to the top at the bottom.' },
-      { type: 'text', text: '`OR A` is the handy test for "is A zero?": it leaves A unchanged and sets the Zero flag if A is 0. Here is a loop that counts how many times a number can be halved before nothing is left:' },
+      { type: 'text', text: 'A `while` loop checks its condition before every pass, so the body may run zero times.' },
+      { type: 'text', text: 'To write a while loop:\n1. Label the top of the loop.\n2. Test A with `OR A`.\n3. Leave the loop with `JR Z,done`.\n4. Write the body.\n5. Go back to the test with `JR`.' },
+      { type: 'text', text: '`OR A` leaves A unchanged and sets Zero if A is 0. This loop counts how many times a number can be halved before nothing is left:' },
       { type: 'compare', high: 'n = 20\ncount = 0\nwhile n != 0:\n    n = n // 2\n    count += 1', z80: 'while:  OR A\n        JR Z,done\n        SRL A\n        INC B\n        JR while\ndone:' },
       {
         type: 'code',
@@ -161,11 +164,11 @@ done:   HALT`,
     module: 'Loops',
     intro: 'Many loops exist to build one answer: a total, a product, a power.',
     content: [
-      { type: 'text', text: 'The Z80 has no multiply instruction. With `ADD`, one instruction can only multiply by 2: `ADD A,A` adds A to itself, which doubles it. It is a left shift, like `SLA A`, but takes 4 T-states (ticks of the processor clock) where `SLA A` takes 8.' },
-      { type: 'text', text: 'A loop builds an answer one pass at a time.\nTo add up 5, 3 and 2, start at `0` and the answer goes 5, 8, 10.\nTo multiply the same numbers, start at `1` and it goes 5, 15, 30. Starting at `0` fails, because `0` times any number is `0`.' },
-      { type: 'text', text: 'A power has two parts. In "2 to the power 4", 2 is the base: the number you multiply by. 4 is the exponent: how many times you multiply. So the answer is 2 x 2 x 2 x 2 = 16.' },
-      { type: 'text', text: 'B holds the exponent: the number of passes. A holds the answer, so it starts at `1`.' },
+      { type: 'text', text: 'The Z80 has no multiply instruction. `ADD A,A` doubles A. It takes 4 T-states (ticks of the processor clock), where `SLA A` takes 8.' },
+      { type: 'text', text: 'To add 5, 3 and 2, start at `0` and the answer goes 5, 8, 10. To multiply them, start at `1` and it goes 5, 15, 30.' },
+      { type: 'text', text: 'In "2 to the power 4", 2 is the base and 4 is the exponent: how many times to multiply. So the answer is 16.' },
       { type: 'table', head: ['Pass', 'Sum', 'A afterwards'], rows: [['start', 'none yet', '1'], ['1', '1 x 2', '2'], ['2', '2 x 2', '4'], ['3', '4 x 2', '8'], ['4', '8 x 2', '16']] },
+      { type: 'text', text: 'To build up a result:\n1. Set the starting value with `LD`: `0` for a sum, `1` for a product.\n2. Load B with the number of passes.\n3. In the loop, update the result, such as with `ADD A,A`.\n4. End with `DJNZ`.' },
       { type: 'compare', high: 'result = 1\nfor i in range(4):\n    result = result * 2', z80: '        LD A,1\n        LD B,4\nloop:   ADD A,A\n        DJNZ loop' },
       {
         type: 'code',
@@ -211,7 +214,8 @@ loop:   LD C,A          ; keep a copy of the answer so far
     module: 'Loops',
     intro: 'Put one loop in the body of another. Each needs its own counter register.',
     content: [
-      { type: 'text', text: 'To draw a grid you repeat a row several times, and a row is itself a repeat of one character. The inner loop runs completely for every pass of the outer loop. `DJNZ` already owns `B`, so give the other loop a different register, such as `C`.' },
+      { type: 'text', text: 'A grid repeats a row, and a row repeats a character. The inner loop runs completely for every pass of the outer one. `DJNZ` owns B, so the outer loop uses C.' },
+      { type: 'text', text: 'To draw a grid:\n1. Load C with the number of rows.\n2. At the top of each row, load B with the row length.\n3. Print one character and repeat with `DJNZ`.\n4. Print a new line, code 13.\n5. Count the row with `DEC C` and `JR NZ`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -279,7 +283,8 @@ col:    LD A,'*'
           ['ADD A, SUB, CP', 'set by the result', 'set by the result'],
         ],
       },
-      { type: 'text', text: 'The third row is a trap. `DEC BC` sets no flags, so `DEC BC` followed by `JR NZ` does not test BC at all. To ask whether a pair is zero, combine its two halves: `LD A,B` then `OR C` gives zero only when every bit of both is zero. This lets a loop run more than 255 times:' },
+      { type: 'text', text: 'The third row is a trap. `DEC BC` sets no flags, so `JR NZ` straight after it does not test BC. Combining the two halves gives zero only when both are zero.' },
+      { type: 'text', text: 'To loop more than 255 times:\n1. Put the count in BC.\n2. Write the body.\n3. Take 1 away with `DEC BC`.\n4. Test for zero with `LD A,B` then `OR C`.\n5. Jump back with `JR NZ`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -330,7 +335,7 @@ loop:   INC HL
       { type: 'text', text: 'Take 19 x 5. The number being multiplied, 19, is called the multiplicand. The other, 5, is the multiplier. We work through the bits of the multiplier: 5 is `%101`.' },
       { type: 'text', text: 'Start with a total of 0. For each bit of 5, starting on the left:\n1. Double the total.\n2. If the bit is 1, add 19.' },
       { type: 'table', head: ['Bit of 5', 'Double the total', 'Add 19?', 'Total'], rows: [['1', '0', 'yes', '19'], ['0', '38', 'no', '38'], ['1', '76', 'yes', '95']] },
-      { type: 'text', text: 'The program below works out 19 x 23. A holds the multiplier, 23, and DE holds 19. `ADD HL,HL` doubles the total, and `RLCA` moves the next bit of A into Carry. A has eight bits, so there are eight passes.' },
+      { type: 'text', text: 'The program works out 19 x 23, with 23 in A and 19 in DE. Each of its eight passes does this:\n1. Double the total with `ADD HL,HL`.\n2. Move the next bit of A into Carry with `RLCA`.\n3. If there is Carry, add with `ADD HL,DE`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -383,8 +388,9 @@ skip:   DJNZ step
     module: 'Loops',
     intro: 'Shift eight times and test the Carry flag to visit every bit.',
     content: [
-      { type: 'text', text: 'A shift drops one bit into the Carry flag. Shift the same register eight times with a `DJNZ` loop and each of its bits passes through Carry, one per pass, where `JR NC` or `JR C` can act on it.' },
+      { type: 'text', text: 'A shift drops one bit into the Carry flag. Eight shifts in a `DJNZ` loop pass every bit of a byte through Carry, one per pass.' },
       { type: 'text', text: '`SLA` gives the highest bit first, which is the order for writing a number in binary. `SRL` gives the lowest bit first.' },
+      { type: 'text', text: 'To print the bits of a byte:\n1. Load C with the byte and B with 8.\n2. Shift one bit into Carry with `SLA C`.\n3. Load A with `\'0\'`.\n4. Use `JR NC` to keep it, or else load `\'1\'`.\n5. Print with `RST 0x10`, then `DJNZ`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -424,23 +430,36 @@ show:   RST 0x10
   },
   {
     id: 'binary-division',
-    title: 'Fast division, one bit at a time',
+    title: 'Binary division, one bit at a time',
     module: 'Loops',
-    intro: 'Long division in binary takes eight passes, however large the answer.',
+    intro: 'Long division takes one step for each bit, so any byte can be divided in eight steps.',
     content: [
-      { type: 'text', text: 'Subtracting over and over is slow when the answer is large. Long division is faster: bring down the bits of the number one at a time, top bit first, into a remainder. Bringing a bit down doubles the remainder and adds the bit. Whenever the remainder is then at least the divisor, subtract the divisor and write a 1 in the answer.' },
-      { type: 'text', text: '`SLA D` pushes the top bit of D into Carry and `RLA` takes it into A, the remainder. The shift leaves bit 0 of D empty, so the answer is built there as the number moves out. So each pass does three things:\n1. Move the next bit into A.\n2. See whether C fits.\n3. If it does, take it away and record a 1.' },
-      { type: 'text', text: 'Here is 100 divided by 7. In binary 100 is `01100100`, and its bits come down from the left. The answer bits spell `00001110`, which is 14, and the last remainder is 2.' },
-      { type: 'table', head: ["Pass", "Bit brought down", "Remainder", "Answer bit"], rows: [["1", "0", "0", "0"], ["2", "1", "1", "0"], ["3", "1", "3", "0"], ["4", "0", "6", "0"], ["5", "0", "12 - 7 = 5", "1"], ["6", "1", "11 - 7 = 4", "1"], ["7", "0", "8 - 7 = 1", "1"], ["8", "0", "2", "0"]] },
+      { type: 'text', text: 'Dividing by subtracting over and over is slow when the answer is large. Long division is faster. It uses the bits of the number one at a time, top bit first.' },
+      { type: 'text', text: 'What has been used but not yet divided is called the leftover. It starts at 0, in A. Each step does this:\n1. Shift the next bit out of D with `SLA D`.\n2. Double the leftover and add that bit with `RLA`.\n3. Test whether the divisor fits with `CP C`.\n4. If it fits, take it away with `SUB C`.\n5. Record a 1 in the answer with `INC D`.' },
+      { type: 'text', text: 'Clear the leftover first with `XOR A`.' },
+      { type: 'text', text: 'The shift leaves a 0 at the bottom of D, which `INC D` changes to 1. After eight steps D holds the answer, and the leftover is the remainder.' },
+      { type: 'text', text: 'Here is 100 divided by 7:' },
+      { type: 'table', head: ['Step', 'Bit used', 'Double and add', 'Take away 7?', 'Leftover', 'D after the step'], rows: [
+        ['Start', '-', '-', '-', '0', '`01100100`'],
+        ['1', '0', '0', 'no', '0', '`11001000`'],
+        ['2', '1', '1', 'no', '1', '`10010000`'],
+        ['3', '1', '3', 'no', '3', '`00100000`'],
+        ['4', '0', '6', 'no', '6', '`01000000`'],
+        ['5', '0', '12', 'yes', '5', '`10000001`'],
+        ['6', '1', '11', 'yes', '4', '`00000011`'],
+        ['7', '0', '8', 'yes', '1', '`00000111`'],
+        ['8', '0', '2', 'no', '2', '`00001110`'],
+      ] },
+      { type: 'text', text: 'D ends as `00001110`, which is 14, with 2 left over.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD D,100        ; number to divide
         LD C,7          ; divisor
-        XOR A           ; remainder
-        LD B,8
-step:   SLA D           ; top bit into Carry
-        RLA             ; and into the remainder
+        XOR A           ; reset A to 0
+        LD B,8          ; one step for each bit
+step:   SLA D           ; next bit into Carry
+        RLA             ; double the leftover and add the bit
         CP C
         JR C,small
         SUB C
@@ -448,7 +467,7 @@ step:   SLA D           ; top bit into Carry
 small:  DJNZ step
         HALT            ; D = 14, A = 2`,
       },
-      { type: 'tip', text: 'This routine does not check for a divisor of 0, and with a divisor above 128 the doubled remainder can pass 255. Keep the divisor from 1 to 128, or also test Carry after the `RLA`.' },
+      { type: 'tip', text: 'Keep the divisor from 1 to 128. This routine does not check for 0, and above 128 the doubled leftover can pass 255.' },
     ],
     task: ['D holds a number from 0 to 255. Divide it by 10, using the loop from the example.', 'Leave the answer in D and the remainder in A.'],
     starterCode: `        ORG 0x8000
@@ -458,11 +477,11 @@ small:  DJNZ step
         HALT
 `,
     hints: hints(
-      ['Only the divisor differs from the example, and D is already loaded.', 'Load C with 10, clear A, then run the same eight passes.'],
+      ['Only the divisor differs from the example, and D is already loaded.', 'Load C with 10, clear A, then run the same eight steps.'],
       'The loop from the example, with C = 10.',
       `        ORG 0x8000
         LD C,10         ; divisor
-        XOR A           ; remainder
+        XOR A           ; reset A to 0
         LD B,8
 step:   SLA D
         RLA
@@ -474,75 +493,93 @@ small:  DJNZ step
         HALT`,
     ),
     tests: [
-      {"name": "47 / 10", "setup": {"registers": {"D": 47}}, "expect": {"registers": {"D": 4, "A": 7}}},
-      {"name": "0 / 10", "setup": {"registers": {"D": 0}}, "expect": {"registers": {"D": 0, "A": 0}}},
-      {"name": "99 / 10", "setup": {"registers": {"D": 99}}, "expect": {"registers": {"D": 9, "A": 9}}},
-      {"name": "255 / 10", "setup": {"registers": {"D": 255}}, "expect": {"registers": {"D": 25, "A": 5}}},
+      { name: '47 / 10', setup: { registers: { D: 47 } }, expect: { registers: { D: 4, A: 7 } } },
+      { name: '0 / 10', setup: { registers: { D: 0 } }, expect: { registers: { D: 0, A: 0 } } },
+      { name: '99 / 10', setup: { registers: { D: 99 } }, expect: { registers: { D: 9, A: 9 } } },
+      { name: '255 / 10', setup: { registers: { D: 255 } }, expect: { registers: { D: 25, A: 5 } } },
     ],
   },
   {
     id: 'hex-digit',
-    title: 'Printing hexadecimal',
+    title: 'Printing a byte in hex',
     module: 'Loops',
-    intro: 'Each half of a byte is one hex digit, so hex can be printed without dividing.',
+    intro: 'A byte is two hex digits, one for each half, so print one half at a time.',
     content: [
-      { type: 'text', text: 'Hex shows bytes and addresses far better than decimal. Each half of a byte (4 bits) is one digit. `AND 0x0F` keeps the low half. Four rotates with `RRCA` bring the high half down. Adding `\'0\'` turns 0 to 9 into characters, and for 10 to 15 you add 7 more to jump over the punctuation between `9` and `A`.' },
+      { type: 'text', text: 'Hex is a clear way to show a byte. Each half of the byte, 4 bits, is one digit. `0x3F` is `%00111111`, so the high half is 3 and the low half is 15, shown as `F`.' },
+      { type: 'text', text: 'To print one half:\n1. Keep the low half with `AND 0x0F`. This gives a number from 0 to 15.\n2. Add `\'0\'`, which is code 48, to get a character code.\n3. If the code is past `\'9\'`, add 7. This skips to the letters, which start at 65.\n4. Print it with `RST 0x10`.' },
+      { type: 'table', head: ['Number', "Add '0'", "Past '9'?", 'Code to print', 'Shows'], rows: [['3', '51', 'no', '51', '`3`'], ['9', '57', 'no', '57', '`9`'], ['10', '58', 'yes', '65', '`A`'], ['15', '63', 'yes', '70', '`F`']] },
+      { type: 'text', text: 'The high half is printed first. Four `RLC C` rotates swap the halves of C, and four more swap them back. So the program loops twice:\n1. Rotate C four times.\n2. Copy C into A.\n3. Print the low half, using the steps above.' },
       {
         type: 'code',
         code: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD A,11         ; one digit, 0 to 15
+        LD C,0x3F       ; the byte to print
+        LD B,2          ; two digits
+next:   RLC C
+        RLC C
+        RLC C
+        RLC C           ; the halves have swapped
+        LD A,C
+        AND 0x0F        ; keep the low half
         ADD A,'0'
         CP '9' + 1
         JR C,show
         ADD A,7         ; skip to the letters
-show:   RST 0x10        ; prints B
+show:   RST 0x10        ; prints 3, then F
+        DJNZ next
         HALT`,
-        prints: 'B',
+        prints: '3F',
       },
-      { type: 'tip', text: 'In other people\'s code you may see `ADD A,0x90`, `DAA` ("decimal adjust accumulator"), `ADC A,0x40`, `DAA`. It is a well-known trick that turns 0 to 15 into a hex digit without a jump. You do not need it here.' },
     ],
-    task: ['B holds a number from 0 to 15. Print it as one hex digit, using capital letters.'],
+    task: ['B holds a byte. Print it as two hex digits, using capital letters.'],
     starterCode: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
 
-        ; B holds a number from 0 to 15
+        ; B holds the byte to print
 
         HALT
 `,
     hints: hints(
-      ['The example does this for the number 11. Your number is in B.', 'Copy B into A, then follow the example.'],
-      'The example, starting from B.',
+      ['The loop in the example prints the byte in C. It also needs B to count.', 'Copy B into C first, then load B with 2.'],
+      'The example, with the byte copied from B.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD A,B
+        LD C,B          ; keep the byte, B will count
+        LD B,2          ; two digits
+next:   RLC C
+        RLC C
+        RLC C
+        RLC C           ; the halves have swapped
+        LD A,C
+        AND 0x0F        ; keep the low half
         ADD A,'0'
         CP '9' + 1
         JR C,show
         ADD A,7         ; skip to the letters
 show:   RST 0x10
+        DJNZ next
         HALT`,
     ),
-    tests: [
-      {"name": "0", "setup": {"registers": {"B": 0}}, "expect": {"output": "0"}},
-      {"name": "9", "setup": {"registers": {"B": 9}}, "expect": {"output": "9"}},
-      {"name": "10", "setup": {"registers": {"B": 10}}, "expect": {"output": "A"}},
-      {"name": "15", "setup": {"registers": {"B": 15}}, "expect": {"output": "F"}},
-    ],
+    tests: [[0x3f, '3F'], [0x00, '00'], [0xa9, 'A9'], [0xff, 'FF'], [0x90, '90']].map(([n, text]) => ({
+      name: `B = ${text}`,
+      setup: { registers: { B: n } },
+      expect: { output: text },
+    })),
   },
   {
     id: 'bcd',
     title: 'Decimal arithmetic with DAA',
     module: 'Loops',
-    intro: 'Binary-coded decimal keeps one decimal digit in each half of a byte. `DAA` repairs the result of adding two of them.',
+    intro: 'Scores and clocks are read in decimal. The Z80 can add numbers that are stored as decimal digits.',
     content: [
-      { type: 'text', text: 'People read scores and clocks in decimal, but turning a binary number into digits takes work. Binary-coded decimal (BCD) avoids it: each half of a byte (4 bits, a nibble) holds one digit from 0 to 9.' },
-      { type: 'text', text: 'Write a BCD byte in hex, one hex digit for each decimal digit. So 47 is the byte `0x47`, which is not the ordinary number 47.' },
-      { type: 'text', text: '`ADD` does not know about BCD. A nibble counts up to 15 before it carries, not 9. So `0x19 + 0x28` gives `0x41`, which reads as 41 instead of 47.' },
-      { type: 'text', text: '`DAA` ("decimal adjust accumulator") corrects A back into BCD. After an addition it adds 6 to any nibble that went past 9 or carried. Here 9 + 8 carried out of the low nibble, so `0x41` becomes `0x47`. After a subtraction it takes 6 away from any nibble that borrowed.\nUse it straight after `ADD` or `SUB`. It works only on A.' },
+      { type: 'text', text: 'Binary-coded decimal (BCD) stores one decimal digit in each half of a byte. You write it in hex, so `0x47` means 47. This makes a score ready to print, one half at a time.' },
+      { type: 'text', text: '`ADD` does not know about BCD. It treats each half as counting up to 15, not 9, so the result can be wrong. The `DAA` instruction ("decimal adjust accumulator") corrects it.' },
+      { type: 'text', text: 'To add two BCD numbers:\n1. Put one number in A.\n2. Add the other with `ADD`.\n3. Use `DAA` straight away, to correct A.' },
+      { type: 'table', head: ['Sum', 'After `ADD`', 'After `DAA`'], rows: [['19 + 28', '`0x41`', '`0x47`'], ['45 + 37', '`0x7C`', '`0x82`']] },
+      { type: 'text', text: '`DAA` works by adding 6 to any half that went past 9 or carried over. This skips the six values from `A` to `F`. It works only on A, and also works after `SUB`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -574,10 +611,13 @@ show:   RST 0x10
     id: 'bcd-bytes',
     title: 'Long decimal numbers',
     module: 'Loops',
-    intro: 'Work through BCD numbers a byte at a time to handle any length, and print them without dividing.',
+    intro: 'One byte holds only two decimal digits. Use several bytes for a longer number, and work through them one at a time.',
     content: [
-      { type: 'text', text: 'A long BCD number is stored two digits per byte, lowest pair first. Work through it a byte at a time, starting with the lowest. To subtract, use `SBC A,(HL)` then `DAA`. To add, use `ADC A,(HL)` then `DAA`.\nDE can be a second pointer: `LD A,(DE)` reads the byte at its address and `LD (DE),A` writes it.' },
-      { type: 'text', text: '`INC HL`, `INC DE` and `DJNZ` leave Carry alone, so a borrow or a carry reaches the next byte. Clear Carry with `OR A` before the first one.' },
+      { type: 'text', text: 'A long BCD number uses one byte for each pair of digits, with the lowest pair first. So 2133 is stored as `0x33`, then `0x21`.' },
+      { type: 'text', text: 'To subtract one long number from another, point DE at the first and HL at the second. Then:\n1. Clear Carry with `OR A`.\n2. Load a byte with `LD A,(DE)`.\n3. Subtract with `SBC A,(HL)`, which also takes away Carry.\n4. Correct the result with `DAA`.\n5. Store it with `LD (DE),A`.\n6. Move both pointers on, and repeat from step 2.' },
+      { type: 'text', text: 'Carry passes a borrow on to the next byte. `INC` of a register pair and `DJNZ` do not change it. To add instead, use `ADC A,(HL)` in step 3.' },
+      { type: 'text', text: 'Here is 2133 minus 1238:' },
+      { type: 'table', head: ['Byte', 'Sum', 'Result', 'Borrow'], rows: [['Low', '33 - 38', '95', 'yes'], ['High', '21 - 12 - 1', '08', 'no']] },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -596,9 +636,9 @@ next:   LD A,(DE)
 balance: DB 0x33,0x21   ; 2133
 spend:  DB 0x38,0x12    ; 1238, so balance becomes 0895`,
       },
-      { type: 'text', text: 'Printing needs no division: each half of a byte is a digit. Print the high half (four `RRCA`, then `AND 0x0F`), then the low half, adding `\'0\'` to each.' },
+      { type: 'text', text: 'To print the number, start with the highest byte and print it as you print a byte in hex.' },
     ],
-    task: ['Create two BCD numbers of two bytes each, lowest pair first: `total` holding 1238 and `extra` holding 0895.', 'Add `extra` to `total`.'],
+    task: ['After `HALT`, create two BCD numbers, lowest pair first: `total: DB 0x38,0x12` (1238) and `extra: DB 0x95,0x08` (0895).', 'Add `extra` to `total`.'],
     starterCode: `        ORG 0x8000
 
         ; define total and extra with DB after HALT
@@ -638,6 +678,7 @@ extra:  DB 0x95,0x08    ; 0895`,
       { type: 'text', text: 'A BCD byte holds two digits. `RLD` and `RRD` move digits between such a byte in memory, `(HL)`, and A.' },
       { type: 'text', text: 'Think of three digits in a row: the right-hand digit of A, then the two digits of `(HL)`. `RLD` ("rotate left decimal") moves all three one place left, and the one that drops off the left goes round to the right. `RRD` moves them one place right. The left-hand digit of A never changes.' },
       { type: 'table', head: ["When", "A", "(HL)", "The three digits"], rows: [["before", "0x07", "0x12", "7 1 2"], ["after RLD", "0x01", "0x27", "1 2 7"], ["after RRD instead", "0x02", "0x71", "2 7 1"]] },
+      { type: 'text', text: 'To rotate the digits:\n1. Point HL at the BCD byte.\n2. Put the other digit in A with `LD`.\n3. Use `RLD` to move the digits left, or `RRD` to move them right.' },
       {
         type: 'code',
         code: `        ORG 0x8000

@@ -15,6 +15,7 @@ export default [
         head: ['instruction', 'T-states'],
         rows: [['LD A,B', '4'], ['LD B,n', '7'], ['LD BC,nn', '10'], ['DEC B', '4'], ['DEC BC', '6'], ['DJNZ', '13 taken, 8 not'], ['JR NZ', '12 taken, 7 not'], ['RET', '10'], ['CALL', '17']],
       },
+      { type: 'text', text: 'To work out how long code takes:\n1. Look up each instruction in the table.\n2. Multiply by the number of times it runs.\n3. For `DJNZ`, count the last pass separately.\n4. Add the results together.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -45,7 +46,8 @@ loop:   NOP             ; 4
     intro: 'The Spectrum counts screen frames for you.',
     content: [
       { type: 'text', text: 'The display hardware sends the Z80 a signal, called an interrupt, 50 times a second: once for each screen frame. `EI` ("enable interrupts") lets it through, and `DI` ("disable interrupts") blocks it. With interrupts on, `HALT` does not end the program. It pauses until the next interrupt, so it waits for a frame.' },
-      { type: 'text', text: 'Each interrupt runs a routine in the ROM, called a handler. It adds one to a three-byte counter at `0x5C78` called FRAMES. Read its low byte before and after a job and subtract: the difference is the time taken, in fiftieths of a second, up to 255.' },
+      { type: 'text', text: 'Each interrupt runs a ROM routine called a handler. It adds one to a three-byte counter at `0x5C78`, called FRAMES. Its low byte measures up to 255 fiftieths of a second.' },
+      { type: 'text', text: 'To time a job:\n1. Turn interrupts on with `EI`.\n2. Read the counter with `LD A,(0x5C78)` and keep it.\n3. Do the job.\n4. Read the counter again.\n5. Take the first reading away with `SUB`, then use `DI`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

@@ -8,6 +8,7 @@ export default [
     intro: 'A record groups different values in consecutive bytes. Each field sits at a fixed offset from the start.',
     content: [
       { type: 'text', text: 'To store a player you might keep health, ammo and score together as three bytes. That is a record (a "struct" in other languages). Field 0 is at the start, field 1 one byte later and so on. Name the offsets with `EQU` so the code reads like `player.score`:' },
+      { type: 'text', text: 'To reach a field:\n1. Name each offset with `EQU`.\n2. Point HL at the record.\n3. Put the offset in DE.\n4. Add it with `ADD HL,DE`.\n5. Read or write `(HL)`.' },
       { type: 'compare', high: 'player.score = player.score + 5', z80: 'SCORE   EQU 2\n        LD HL,player\n        LD DE,SCORE\n        ADD HL,DE\n        LD A,(HL)\n        ADD A,5\n        LD (HL),A\n        HALT\nplayer: DB 100,5,20' },
       {
         type: 'code',
@@ -60,6 +61,7 @@ player: DB 100,5,20     ; health, ammo, score`,
     intro: 'The index register `IX` reads and writes a field at a fixed offset without moving the pointer.',
     content: [
       { type: 'text', text: 'Stepping HL through a record is fiddly. The Z80 has two extra pointer registers, `IX` and `IY`, with a special form: `(IX+d)` is the byte `d` bytes after the address in IX (d from -128 to 127). IX never moves, so you can reach any field in any order, and the offset reads like a field name.' },
+      { type: 'text', text: 'To change a field with IX:\n1. Name the offset with `EQU`.\n2. Point IX at the record with `LD IX,player`.\n3. Read it with `LD A,(IX+d)`.\n4. Change it.\n5. Write it back with `LD (IX+d),A`.' },
       { type: 'compare', high: 'player.ammo = player.ammo - 1', z80: 'AMMO    EQU 1\n        LD IX,player\n        DEC (IX+AMMO)\n        HALT\nplayer: DB 100,5,20' },
       {
         type: 'code',
@@ -112,9 +114,10 @@ point:  DB 3,4,0        ; x, y, total`,
     module: 'Data structures',
     intro: 'Move IX on by the record size to visit each record in a list.',
     content: [
-      { type: 'text', text: 'So far you have used one record. A program often needs many of the same kind, such as several players. In a high-level language that is an array of objects. On the Z80 it is the same record written out again and again, with no gaps between them, so the second record starts exactly one record size after the first:' },
+      { type: 'text', text: 'A program often needs many records of one kind, such as several players. They are written one after another with no gaps.' },
+      { type: 'text', text: 'To reach another record:\n1. Point IX at the first record.\n2. Put the record size in DE.\n3. Move on with `ADD IX,DE`.\n4. Use `(IX+field)` as before.' },
       { type: 'compare', high: 'players = [\n  {health: 100, ammo: 5, score: 20},\n  {health: 80,  ammo: 3, score: 40},\n]', z80: 'players: DB 100,5,20   ; player 0\n         DB 80,3,40    ; player 1' },
-      { type: 'text', text: 'Each record here is three bytes, so player 0 starts at `players`, player 1 at `players+3`, player 2 at `players+6`, and so on. The field offsets (health 0, ammo 1, score 2) are the same inside every record. To reach player 1 you move `IX` on by the record size: `INC IX` steps one byte, and `ADD IX,DE` adds a 16-bit amount, so put the record size in DE first. Then `(IX+SCORE)` is the score of that player.' },
+      { type: 'text', text: 'Here each record is three bytes, so the players start at `players`, `players+3` and `players+6`. The field offsets are the same in every record.' },
       {
         type: 'code',
         code: `SIZE    EQU 3           ; bytes in one record
@@ -173,7 +176,8 @@ players: DB 100,2,20
     content: [
       { type: 'text', text: 'The caller can `PUSH` each parameter, then `CALL`. The `CALL` pushes the return address on top of them.\nThe stack grows downwards, so the top is at the lowest address. Inside the subroutine it looks like this:' },
       { type: 'table', head: ['Address', 'Holds'], rows: [['SP + 0', 'return address'], ['SP + 2', 'second parameter'], ['SP + 4', 'first parameter']] },
-      { type: 'text', text: 'You cannot `POP` the parameters, because that would throw away the return address. Instead copy `SP` into `IX` and read the parameters at fixed offsets, like the fields of a record. There is no `LD IX,SP`, so the way to do it is `LD IX,0` and then `ADD IX,SP`. The subroutine must not spoil the caller\'s `IX`, so it pushes it first. That pushes two more bytes, which moves every offset up by 2.' },
+      { type: 'text', text: 'You cannot `POP` the parameters, because that would throw away the return address. So they are read through `IX`, like the fields of a record. Pushing the old IX moves every offset up by 2.' },
+      { type: 'text', text: 'Inside the subroutine:\n1. Save the old IX with `PUSH IX`.\n2. Use `LD IX,0` and `ADD IX,SP` to copy SP.\n3. Read each parameter at its offset, such as `(IX+4)`.\n4. Restore IX with `POP IX`.\n5. Return with `RET`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -196,7 +200,7 @@ add_stack:
         POP IX          ; give IX back
         RET`,
       },
-      { type: 'text', text: 'Each parameter is a 16-bit word, low byte first, so with 8-bit values the byte you want is at the lower address. `SUB (IX+4)` subtracts a byte read through `IX`, just as `ADD A,(IX+4)` adds one.' },
+      { type: 'text', text: 'Each parameter is a word, low byte first. `SUB (IX+4)` subtracts a byte read through `IX`.' },
       { type: 'tip', text: 'Two rules keep the stack safe. Somebody must remove the parameters after the call (here the caller does), or the stack grows with every call. And the subroutine must `POP` everything it pushed before `RET`, or `RET` returns to the wrong place.' },
     ],
     task: ['HL holds a first number and DE holds a second one, both under 256.', 'Write a subroutine called sub_stack that returns first - second in A, with both numbers passed on the stack: push HL, then DE, then CALL it.', 'Clear the parameters from the stack afterwards, and leave IX as it was.'],
@@ -234,7 +238,8 @@ sub_stack:
     module: 'Data structures',
     intro: 'Instead of computing an answer, store all the answers in a table and index it.',
     content: [
-      { type: 'text', text: 'When there is no instruction for what you want, or a calculation would be slow, write the answers out with `DB` and look them up. The input becomes the index: the table address plus the input is where its answer lives. Put the index in `DE` (with D = 0), add it to the table address in HL, and read `(HL)`.' },
+      { type: 'text', text: 'When there is no instruction for what you want, or a calculation would be slow, store the answers in a table. The input is the index into it.' },
+      { type: 'text', text: 'To look up an answer:\n1. Write the answers in order with `DB`.\n2. Point HL at the table.\n3. Put the input in E and 0 in D.\n4. Add them with `ADD HL,DE`.\n5. Read the answer with `LD A,(HL)`.' },
       { type: 'compare', high: 'powers = [1, 2, 4, 8, 16]\nresult = powers[i]', z80: '        LD HL,pow\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        LD A,(HL)\n        HALT\npow:    DB 1,2,4,8,16' },
       {
         type: 'code',
@@ -284,8 +289,8 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
     module: 'Data structures',
     intro: 'A table of addresses lets one number choose which piece of code runs, like a `switch` statement.',
     content: [
-      { type: 'text', text: 'A lookup table holds values. A jump table holds addresses: `DW case0,case1,case2` stores the address of each label as a 16-bit word. The number picks an entry, you read the address, and you jump to it. Each entry is 2 bytes, so the offset is twice the index: add the index to the table address twice.' },
-      { type: 'text', text: 'To read the word, take the low byte, then the high byte, into `DE`. Then `EX DE,HL` moves the address into `HL`, and `JP (HL)` jumps to it.' },
+      { type: 'text', text: 'A lookup table holds values. A jump table holds addresses: `DW case0,case1,case2` stores the address of each label as a word.' },
+      { type: 'text', text: 'To jump to case number A:\n1. Point HL at the table and put A in DE.\n2. Use `ADD HL,DE` twice, as each entry is 2 bytes.\n3. Read the address with `LD E,(HL)`, `INC HL`, `LD D,(HL)`.\n4. Move it to HL with `EX DE,HL`.\n5. Jump with `JP (HL)`.' },
       { type: 'compare', high: 'handlers = [case0, case1, case2]\nhandlers[i]()', z80: '        LD HL,table\n        LD E,A\n        LD D,0\n        ADD HL,DE\n        ADD HL,DE\n        LD E,(HL)\n        INC HL\n        LD D,(HL)\n        EX DE,HL\n        JP (HL)\ntable:  DW case0,case1,case2\ncase0:  ; code for 0\ncase1:  ; code for 1\ncase2:  ; code for 2' },
       {
         type: 'code',
@@ -359,8 +364,8 @@ case2:  LD B,30
     module: 'Data structures',
     intro: 'Let each item say where the next one is, and you can remove the first without moving the others.',
     content: [
-      { type: 'text', text: 'In an array, removing the first element means shifting all the rest. A linked list stores in each item, called a node, the address of the next one. Here a node is a two-byte link followed by one byte of data, and a link of 0 means there is no next node. A queue keeps two addresses: `queue_head`, the first node, and `queue_tail`, the last. New items join at the tail and leave from the head.' },
-      { type: 'text', text: 'This program follows the links from the head and prints each job number. `LD HL,(queue_head)` fetches the address stored there, and `LD A,H` then `OR L` tests it for 0:' },
+      { type: 'text', text: 'Removing the first element of an array means moving all the rest. In a linked list each item, a node, stores the address of the next. A node here is a two-byte link and a data byte. A link of 0 ends the list.' },
+      { type: 'text', text: 'This program follows the links from the head and prints each job number:\n1. Fetch the head with `LD HL,(queue_head)`.\n2. Stop if it is 0, using `LD A,H` and `OR L`.\n3. Read the link into DE.\n4. Print the number after it.\n5. Move on with `EX DE,HL`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -389,7 +394,7 @@ job_c:      DW 0        ; 0: nothing follows
             DB 9`,
         prints: '789',
       },
-      { type: 'text', text: 'The program above only reads the queue. Removing the front item takes three steps:\n1. Read the link stored in the front node.\n2. Store that link in `queue_head`, so the second node is now the front.\n3. If the link was 0, the queue is now empty, so store 0 in `queue_tail` too.\n`LD (queue_head),DE` stores a pair at a label.' },
+      { type: 'text', text: 'To remove the front node:\n1. Read the link in it, using `LD`.\n2. Store it with `LD (queue_head),DE`.\n3. If it was 0, store 0 in `queue_tail` too.' },
     ],
     task: ['The queue holds three jobs. Remove the front one.', 'Do this before the code given, which puts the new front number in A.'],
     starterCode: `        ORG 0x8000
@@ -445,7 +450,8 @@ num_c:      DB 9`,
     module: 'Data structures',
     intro: 'Adding to a linked list only changes links. Nothing has to move.',
     content: [
-      { type: 'text', text: 'The last lesson took items from the front of a queue. New items normally join at the back, called the tail. The new node gets a link of 0, because nothing follows it.\nThe old tail\'s link is pointed at it, and `queue_tail` moves to it. If the queue was empty there is no old tail, so the new node becomes the head as well.\nThis program joins two jobs to an empty queue, then prints the numbers at the head and the tail:' },
+      { type: 'text', text: 'New items join a queue at the back, called the tail. If the queue was empty there is no old tail, so the new node is also the head.\nThis program joins two jobs, then prints the head and tail numbers.' },
+      { type: 'text', text: 'To join a node at the back:\n1. Set its link to 0 with `LD (HL),0`, on both bytes.\n2. Test `queue_tail` with `LD A,H` and `OR L`.\n3. If there is a tail, store the new address in its link.\n4. If not, store it in `queue_head`.\n5. Store it in `queue_tail`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

@@ -28,6 +28,7 @@ export default [
         prints: '15',
       },
       { type: 'text', text: 'Remembering raw addresses gets tedious. A label names a spot in the program, and `DB` ("define byte") reserves a byte there with a starting value. Put data after `HALT` so the processor never tries to run it:' },
+      { type: 'text', text: 'To change a variable in memory:\n1. Name it with a label and `DB`, after `HALT`.\n2. Read it with `LD A,(score)`.\n3. Change the value in A.\n4. Write it back with `LD (score),A`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -71,7 +72,7 @@ ammo:   DB 6            ; the variable, starting at 6`,
     content: [
       { type: 'text', text: 'A pointer is a memory address kept so that you can reach the byte stored there. On the Z80, you usually keep it in `HL`.' },
       { type: 'text', text: '`DB` can list several numbers with commas between them, and they are stored side by side, one byte each. `LD HL,numbers` points HL at the first one.' },
-      { type: 'text', text: '`INC HL` adds 1 to the address, so HL points at the next byte. The same `ADD A,(HL)` then adds a different number each time.' },
+      { type: 'text', text: 'To add up a list with a pointer:\n1. Point HL at the first byte with `LD HL,numbers`.\n2. Load it with `LD A,(HL)`.\n3. Move on with `INC HL`.\n4. Add the next byte with `ADD A,(HL)`.\n5. Repeat steps 3 and 4 for the rest.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -117,7 +118,8 @@ prices: DB 5,10,15,20`,
     intro: 'An array is a list of bytes side by side. Add an index to its start address to reach any element.',
     content: [
       { type: 'text', text: 'Each entry in an array is called an element, and its index is its position, counting from 0. The address of an element is the start address plus its index.' },
-      { type: 'text', text: 'Repeating `INC HL` only works if you know the index as you write the program. When the index is a value in a register, put it in `DE` and use `ADD HL,DE`. A is one byte and DE is two, so copy A into E and set D to 0.' },
+      { type: 'text', text: '`INC HL` only works if you know the index as you write the program. An index in a register must be added to HL as a pair.' },
+      { type: 'text', text: 'To change the element at an index:\n1. Copy the index into E and set D to 0.\n2. Point HL at the start with `LD HL,table`.\n3. Add the index with `ADD HL,DE`.\n4. Read the element with `LD A,(HL)`.\n5. Change it, then store it with `LD (HL),A`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -133,7 +135,7 @@ prices: DB 5,10,15,20`,
 choice: DB 2
 table:  DB 10,20,30,40`,
       },
-      { type: 'text', text: '`LD A,(HL)` only copies the byte into A, so changing A leaves the array alone. `LD (HL),A` goes the other way: it writes A to memory at the address in HL.' },
+      { type: 'text', text: '`LD A,(HL)` only copies the byte, so changing A leaves the array alone until you store it.' },
       { type: 'tip', text: 'An array of 4 elements has indexes 0 to 3. Nothing stops you using a bigger index, which reads whatever byte comes after the array.' },
     ],
     task: ['Create an array called `scores` holding 10, 20, 30, 40 and 50.', 'Register A holds an index from 0 to 4.', 'Add 5 to the element at that index, and store it back in the array.'],
@@ -167,6 +169,7 @@ scores: DB 10,20,30,40,50`,
     content: [
       { type: 'text', text: 'Numbers bigger than 255 take two bytes in memory. `DW` ("define word") stores a 16-bit value, and the Z80 stores it little-endian: the low byte first, then the high byte. So `DW 0x1234` puts `0x34` at the label and `0x12` at the next address.' },
       { type: 'text', text: '`LD HL,(address)` reads both bytes into HL and `LD (address),HL` writes them back, handling the byte order for you.' },
+      { type: 'text', text: 'To change a word in memory:\n1. Store it with `DW`, after `HALT`.\n2. Read both bytes with `LD HL,(value)`.\n3. Change HL.\n4. Write it back with `LD (value),HL`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -209,8 +212,9 @@ total:  DW 0`,
     intro: 'A 16-bit register tops out at 65535. For bigger numbers, store two words and add them with `ADD HL,DE` then `ADC HL,DE`.',
     content: [
       { type: 'text', text: 'Scores, timers and frame counters often outgrow 16 bits (65535). A 32-bit number takes four bytes, which is two words: the low word first, then the high word, each stored low byte first like any word. 70000 is 1 × 65536 + 4464, so its low word is 4464 and its high word is 1.' },
-      { type: 'text', text: 'The Z80 has no 32-bit add, so you add the low words, then the high words, and let the Carry flag pass the overflow between them. `ADD HL,DE` adds the low words and sets Carry if they overflowed. `ADC HL,DE` then adds the high words plus that Carry. `LD HL,(address)`, `LD DE,(address)` and `LD (address),HL` do not change the flags, so the Carry survives the loads and stores in between.' },
-      { type: 'text', text: 'This example adds 80000 to a 32-bit total, in place. In it, `total+2` means the address two bytes after `total`, where the high word is. The assembler works that out for you.' },
+      { type: 'text', text: 'The Z80 has no 32-bit add, so the words are added in turn and Carry passes the overflow between them. Loading and storing with `LD` keeps Carry unchanged.' },
+      { type: 'text', text: 'In the example, `total+2` is the address two bytes after `total`, where the high word is.' },
+      { type: 'text', text: 'To add one 32-bit number to another:\n1. Load both low words into HL and DE.\n2. Add them with `ADD HL,DE` and store the result.\n3. Load both high words.\n4. Add them and the Carry with `ADC HL,DE`.\n5. Store the high word.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -263,6 +267,7 @@ amount: DW 50000, 0     ; 50000`,
     intro: 'Give numbers names so a program says what it means.',
     content: [
       { type: 'text', text: '`name EQU value` ("equate") defines a constant. It costs nothing at run time: the assembler replaces the name with the value everywhere. You can do arithmetic on constants, and a single `EQU` at the top lets you change a value in one place.' },
+      { type: 'text', text: 'To use a constant:\n1. Name it above the program with `EQU`.\n2. Write the name wherever you would write the number.\n3. To change the value, edit the `EQU` line only.' },
       { type: 'compare', high: 'WIDTH = 4\nHEIGHT = 3\narea = WIDTH * HEIGHT', z80: 'WIDTH   EQU 4\nHEIGHT  EQU 3\n        LD A,WIDTH*HEIGHT' },
       {
         type: 'code',
@@ -304,6 +309,7 @@ TAX     EQU 3
     content: [
       { type: 'text', text: 'The assembler turns each instruction into one or more bytes and puts them in memory. A register called the program counter, PC, holds the address of the next one. The processor reads the bytes there, moves PC past them and does what they say. A jump just puts a new address in PC.' },
       { type: 'text', text: 'Because instructions are bytes, you can read them like any other data. `HALT` is the single byte `0x76`.' },
+      { type: 'text', text: 'To read an instruction as data:\n1. Put a label on the instruction, such as `start:`.\n2. Load its first byte with `LD A,(start)`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -349,6 +355,7 @@ stop:   HALT`,
         ],
       },
       { type: 'text', text: 'That is why programs here use `ORG 0x8000`: it is well clear of the ROM, the screen and BASIC.' },
+      { type: 'text', text: 'To use a part of memory:\n1. Find its first address in the table.\n2. Put a value in A with `LD`.\n3. Store it with `LD (address),A`, or read it with `LD A,(address)`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -377,7 +384,8 @@ stop:   HALT`,
     module: 'Memory and data types',
     intro: '`$` means "the address here", so the assembler can measure your data for you.',
     content: [
-      { type: 'text', text: 'While it builds the program, the assembler knows the address it has reached and calls it `$`. Put `name EQU $ - label` straight after a list, and `name` is the number of bytes from the label to that point. Add or remove an element and the length follows by itself. `DB` also takes text in quotes, one byte for each character, so `$` can measure that too.' },
+      { type: 'text', text: 'While it builds the program, the assembler knows the address it has reached and calls it `$`. So it can count bytes for you, and the count follows any change to the list. `DB` also takes text in quotes, one byte per character.' },
+      { type: 'text', text: 'To measure a list:\n1. Put a label on the first byte.\n2. Write the list with `DB`.\n3. On the next line, write `name EQU $ - label`.\n4. Use the name with `LD` as a number.' },
       {
         type: 'code',
         code: `        ORG 0x8000

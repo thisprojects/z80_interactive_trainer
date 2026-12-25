@@ -8,6 +8,7 @@ export default [
     intro: 'The `ADD` ("add") instruction adds a number or a register to A.',
     content: [
       { type: 'text', text: 'Most arithmetic works on register A, the accumulator. `ADD A,x` adds `x` to A and leaves the answer in A. The `x` can be another register or a plain number.' },
+      { type: 'text', text: 'To add two numbers:\n1. Put the first number in A with `LD`.\n2. Add the second with `ADD A,x`.\n3. Read the answer from A.' },
       { type: 'compare', high: 'a = a + b', z80: 'ADD A,B' },
       {
         type: 'code',
@@ -43,6 +44,7 @@ export default [
     intro: 'The `SUB` ("subtract") instruction takes a value away from A.',
     content: [
       { type: 'text', text: 'Subtraction also works on A. `SUB x` takes `x` away from A. Unlike ADD there is no `A,` in front: the accumulator is understood.' },
+      { type: 'text', text: 'To take one number from another:\n1. Put the starting number in A with `LD`.\n2. Take away the other with `SUB x`.\n3. Read the answer from A.' },
       { type: 'compare', high: 'a = a - b', z80: 'SUB B' },
       {
         type: 'code',
@@ -78,6 +80,7 @@ export default [
     intro: '`INC` ("increment") and `DEC` ("decrement") add or take away exactly one, on any register.',
     content: [
       { type: 'text', text: 'Adding or removing one is so common that it has its own instructions. Unlike ADD and SUB they work on any register, not just A, and they change the register in place.' },
+      { type: 'text', text: 'To change a register by one:\n1. If you still need the old value, copy it first with `LD`.\n2. Use `INC r` to add 1.\n3. Use `DEC r` to take 1 away.' },
       { type: 'compare', high: 'b = b + 1\nb = b - 1', z80: 'INC B\nDEC B' },
       {
         type: 'code',
@@ -113,7 +116,8 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'There is no multiply instruction. Shifting the bits left or right doubles or halves a number.',
     content: [
-      { type: 'text', text: 'In decimal, moving every digit one place left multiplies the number by 10, so 42 becomes 420. Binary works the same way, but each place is worth 2, so moving every bit one place left doubles the number: `%101` (5) becomes `%1010` (10). `SLA r` ("shift left arithmetic") doubles a register, and `SRL r` ("shift right logical") halves it, dropping the remainder. `SRL` suits numbers from 0 to 255. A later lesson halves negative numbers.' },
+      { type: 'text', text: 'In decimal, moving each digit left multiplies by 10. In binary each place is worth 2, so moving each bit left doubles. `SLA r` ("shift left arithmetic") doubles, and `SRL r` ("shift right logical") halves, dropping the remainder. `SRL` suits 0 to 255.' },
+      { type: 'text', text: 'To multiply by 2, 4 or 8:\n1. Put the number in a register.\n2. Use `SLA` once to double it.\n3. Repeat `SLA` once more for each further doubling.\n4. To halve instead, use `SRL`.' },
       { type: 'compare', high: 'x = x * 2\nx = x // 2', z80: 'SLA A\nSRL A' },
       {
         type: 'code',
@@ -124,7 +128,7 @@ export default [
         SRL A           ; 10
         HALT`,
       },
-      { type: 'text', text: 'Because every shift is a doubling, a multiply by 2, 4, 8 and so on is just that many shifts. Other multipliers can be built from shifts and additions (times 10 is times 8 plus times 2), and a loop handles any number. You will meet both later.' },
+      { type: 'text', text: 'Other multipliers combine shifts and additions, as you will see later.' },
       { type: 'tip', text: 'A shift that pushes a 1 out of the top (or bottom) leaves it in the Carry flag. A flag is a single yes-or-no bit that the processor sets to record what just happened. You will use flags in later lessons.' },
     ],
     task: ['Register A holds a number from 0 to 31.', 'Multiply it by 8, leaving the answer in A.'],
@@ -161,6 +165,7 @@ export default [
         head: ['Instruction', 'Effect', 'Use it to'],
         rows: [['AND x (logical AND)', '1 only where both are 1', 'keep some bits, clear the rest'], ['OR x (logical OR)', '1 where either is 1', 'switch bits on'], ['XOR x (exclusive OR)', '1 where they differ', 'toggle bits'], ['CPL (complement)', 'flips every bit of A', 'invert']],
       },
+      { type: 'text', text: 'To change some bits of a byte:\n1. Put the byte in A.\n2. Choose a mask with a 1 at each bit you care about.\n3. Use `AND` to keep bits, `OR` to set them or `XOR` to toggle them.\n4. To flip every bit, use `CPL`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -197,6 +202,7 @@ export default [
     intro: '`SET` ("set bit"), `RES` ("reset bit") and `BIT` ("test bit") work on one named bit of any register.',
     content: [
       { type: 'text', text: 'A byte is eight bits, numbered 0 (the right-hand, least significant bit) to 7. When you only want one bit you do not need a mask: `SET b,r` turns bit `b` on, `RES b,r` turns it off, and `BIT b,r` tests it. They work on any register.' },
+      { type: 'text', text: 'To change one bit:\n1. Find its number, from 0 on the right to 7 on the left.\n2. Use `SET b,r` to turn it on.\n3. Use `RES b,r` to turn it off.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -232,6 +238,7 @@ export default [
     content: [
       { type: 'text', text: 'Eight bits is not always enough. `B` and `C` together form a 16-bit register `BC`, and likewise `D` and `E` make `DE` and `H` and `L` make `HL`. A pair holds 0 to 65535. You load it with `LD HL,1000`, and `INC` and `DEC` work on pairs too.' },
       { type: 'text', text: 'Adding is more limited: `ADD HL,rr` adds a pair (written `rr`: BC, DE or HL) to HL, and HL is the only pair that can receive the answer.' },
+      { type: 'text', text: 'To add two 16-bit numbers:\n1. Put one in HL with `LD HL,x`.\n2. Put the other in DE or BC.\n3. Add it with `ADD HL,DE` or `ADD HL,BC`.\n4. To move the answer to BC, use `LD B,H` and `LD C,L`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -268,10 +275,10 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'A byte only holds 0 to 255. The Carry flag lets you add bigger numbers by working on one byte at a time.',
     content: [
-      { type: 'text', text: 'The processor keeps a few one-bit flags. After `ADD`, the Carry flag is set if the answer went past 255 and started again from 0. `200 + 100` leaves 44 in A with Carry set.' },
-      { type: 'text', text: 'So you can add big numbers one byte at a time, like carrying a 1 on paper. In `BC`, B is the high byte and C the low byte. Each 1 in the high byte is worth 256, which is one more than a byte can hold.\nSo B = 1 and C = 240 is 1 x 256 + 240 = 496. B = 2 would be 2 x 256 + 240 = 752.' },
-      { type: 'text', text: 'Add the low bytes first with `ADD`. Then add the high bytes with `ADC A,x` ("add with carry"), which also adds the Carry.' },
-      { type: 'text', text: 'Here is 496 + 288. Each pair of bytes goes through A, and the answer is built up in HL:' },
+      { type: 'text', text: 'After `ADD`, the Carry flag (a one-bit yes or no) is set if the answer passed 255. `200 + 100` leaves 44 in A with Carry set.' },
+      { type: 'text', text: 'So you can add big numbers one byte at a time. In `BC`, B is the high byte, worth 256 for each 1. B = 1 and C = 240 is 496.' },
+      { type: 'text', text: 'To add BC and DE a byte at a time:\n1. Copy the low byte C into A with `LD`.\n2. Add E with `ADD A,E`, which sets Carry if needed.\n3. Save the low byte of the answer with `LD`.\n4. Copy B into A.\n5. Add D and the Carry with `ADC A,D`.' },
+      { type: 'text', text: 'Here is 496 + 288, with the answer built in HL:' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -315,7 +322,8 @@ export default [
     module: 'Arithmetic and bits',
     intro: 'A rotate is a shift where the bit that falls off one end comes back in at the other, so no bit is lost.',
     content: [
-      { type: 'text', text: 'A shift (`SLA`, `SRL`) pushes a bit off the end and fills the gap with 0. A rotate sends the bit round to the other end instead. `RLCA` ("rotate left circular, accumulator") moves every bit of A one place left, and the top bit comes back in at the bottom. `RRCA` ("rotate right circular, accumulator") goes the other way. The bit that moved round is also copied into the Carry flag.' },
+      { type: 'text', text: 'A shift (`SLA`, `SRL`) fills the gap with 0. A rotate sends the bit round to the other end. `RLCA` ("rotate left circular, accumulator") moves the bits of A left. `RRCA` moves them right. The bit that moved round is also copied into Carry.' },
+      { type: 'text', text: 'To rotate A:\n1. Put the byte in A.\n2. Use `RLCA` to move left, or `RRCA` to move right.\n3. Repeat once for each place you want to move.' },
       { type: 'compare', high: 'bits = \'10000001\'\nbits = bits[1:] + bits[0]   # the first digit moves to the end', z80: 'RLCA' },
       {
         type: 'code',
@@ -354,6 +362,7 @@ export default [
     intro: '`RLC r` ("rotate left circular") and `RRC r` ("rotate right circular") do for any register what `RLCA` and `RRCA` do for A.',
     content: [
       { type: 'text', text: '`RLCA` and `RRCA` work only on A. `RLC r` and `RRC r` work on B, C, D, E, H, L and A, so you can rotate a value where it is. As before, the bit that goes round is also copied into the Carry flag.' },
+      { type: 'text', text: 'To rotate a value where it is:\n1. Load the register, such as B.\n2. Use `RLC B` to rotate left, or `RRC B` to rotate right.\n3. Repeat once for each place.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -394,6 +403,7 @@ export default [
     content: [
       { type: 'text', text: '`RLCA` sends the top bit of A round to the bottom. `RLA` sends it into the Carry flag instead, and brings the old Carry in at the bottom. So A and Carry form a ring of nine bits, and `RLA` turns the ring one place left. `RRA` turns it one place right.' },
       { type: 'text', text: 'The Carry that comes in is whatever the instruction before left there. `ADD` sets Carry when the sum passes 255, so Carry holds the ninth bit of the sum. `RRA` then shifts all nine bits right, which halves the whole sum. `SRL A` would lose the ninth bit.' },
+      { type: 'text', text: 'To halve a sum that may pass 255:\n1. Put the first number in A.\n2. Use `ADD` so that Carry holds the ninth bit.\n3. Use `RRA` straight away to shift all nine bits right.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -430,7 +440,8 @@ export default [
     intro: '`RL` ("rotate left") and `RR` ("rotate right") rotate through the Carry flag, which lets a shift pass a bit from one byte to the next.',
     content: [
       { type: 'text', text: '`RL r` ("rotate left through carry") does what `RLA` does, but on any register. It puts the top bit in the Carry flag and brings the old Carry in at the bottom. `RR r` ("rotate right through carry") does the same the other way.\nCarry acts as a ninth bit, so a bit that leaves one byte can enter the next.' },
-      { type: 'text', text: 'That is how to double a 16-bit number held in HL without `ADD HL,HL`. `SLA L` shifts the low byte and drops its top bit into Carry. `RL H` shifts the high byte and takes that bit in at the bottom.' },
+      { type: 'text', text: 'That is how to double a 16-bit number without `ADD HL,HL`.' },
+      { type: 'text', text: 'To double HL:\n1. Shift the low byte with `SLA L`. Its top bit goes to Carry.\n2. Use `RL H` to shift the high byte and take in that bit.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -439,7 +450,7 @@ export default [
         RL H            ; H = 3: the carry came in at the bottom
         HALT            ; HL = 3 * 256 + 128 = 896`,
       },
-      { type: 'text', text: 'Halving goes the other way, from the high byte to the low byte: `SRL H` first, so its bottom bit drops into Carry, then `RR L` to bring that bit in at the top of the low byte.' },
+      { type: 'text', text: 'Halving starts from the high byte:\n1. Use `SRL H`, so its bottom bit drops into Carry.\n2. Use `RR L` to bring that bit in at the top.' },
     ],
     task: ['HL holds a 16-bit number.', 'Halve it (rounding down), leaving the answer in HL.', 'Use shifts and rotates, not repeated subtraction.'],
     starterCode: startWith('HL contains a 16-bit number'),
@@ -465,7 +476,8 @@ export default [
     intro: 'There is no 16-bit `SUB`. `SBC HL,rr` ("subtract with carry") subtracts including the Carry, so you clear the Carry first.',
     content: [
       { type: 'text', text: 'For 16-bit numbers the Z80 has `ADC HL,rr` and `SBC HL,rr`: add or subtract a pair, plus or minus the Carry flag. There is no plain 16-bit subtract, so to do `HL = HL - DE` you make sure the Carry is clear first and then use `SBC`.' },
-      { type: 'text', text: '`OR A` is the usual way to clear the Carry. The Z80 designers decided that every logical instruction (`AND`, `OR`, `XOR`) resets Carry, because nothing can overflow in a logical operation. `OR A` borrows that rule: it changes nothing in A but still clears Carry, in one byte. There is no "clear Carry" instruction.' },
+      { type: 'text', text: '`OR A` changes nothing in A but clears Carry, in one byte, because all logic instructions reset Carry. There is no "clear Carry" instruction.' },
+      { type: 'text', text: 'To work out HL minus DE:\n1. Load HL and DE.\n2. Clear Carry with `OR A`.\n3. Subtract with `SBC HL,DE`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

@@ -9,7 +9,8 @@ export default [
     content: [
       { type: 'text', text: 'In a high-level language you make a variable and give it a value. The Z80 does the same job with a few tiny, very fast storage boxes called registers, each with a fixed name. The 8-bit ones are `A B C D E H L`, and each holds a whole number from 0 to 255.' },
       { type: 'compare', high: 'b = 7', z80: 'LD B,7' },
-      { type: 'text', text: '`LD` means "load". The register that receives the value goes first, then a comma, then the value. Read `LD B,7` as "B becomes 7". Here is a whole program:' },
+      { type: 'text', text: 'To put a value in a register:\n1. Write `LD`.\n2. Name the register that receives the value, such as `B`.\n3. Add a comma, then the value, such as `7`.\n4. End the program with `HALT`.' },
+      { type: 'text', text: '`LD` means "load". Read `LD B,7` as "B becomes 7".' },
       {
         type: 'code',
         code: `        ORG 0x8000      ; where the program is placed in memory
@@ -39,7 +40,8 @@ export default [
     module: 'Values and registers',
     intro: '`LD` can also copy one register into another, which is how you move values around.',
     content: [
-      { type: 'text', text: 'Write a second register where the number would go. As before, the register on the left receives the value.' },
+      { type: 'text', text: 'A second register can go where the number would.' },
+      { type: 'text', text: 'To copy one register into another:\n1. Write `LD`.\n2. Name the register that receives the copy, then a comma.\n3. Name the register to copy from, as in `LD C,B`.' },
       { type: 'compare', high: 'c = b', z80: 'LD C,B' },
       {
         type: 'code',
@@ -73,15 +75,16 @@ export default [
     module: 'Values and registers',
     intro: 'Registers hold whole numbers from 0 to 255. This lesson shows where that limit comes from.',
     content: [
-      { type: 'text', text: 'Computers store everything in binary, a counting system with only two digits, 0 and 1. One binary digit is called a bit. A group of 8 bits is called a byte, and each 8-bit register on the Z80 holds exactly one byte.' },
+      { type: 'text', text: 'Computers use binary, which has only the digits 0 and 1. One binary digit is a bit. A group of 8 bits is a byte, and each 8-bit register holds one byte.' },
       { type: 'text', text: 'Each bit in a byte is worth a different amount, doubling as you move left. A number is the total of the bits that are 1.' },
       {
         type: 'table',
         head: ['Bit', '7', '6', '5', '4', '3', '2', '1', '0'],
         rows: [['Worth', '128', '64', '32', '16', '8', '4', '2', '1'], ['Example', '0', '0', '0', '0', '0', '1', '0', '1']],
       },
-      { type: 'text', text: 'Only the bits worth 4 and 1 are on, so the byte means 4 + 1 = 5. In a program, `%` marks a binary number, so `%00000101` is 5.\nAll bits off gives 0. All bits on gives 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255.' },
-      { type: 'text', text: 'Each bit is on or off, so 8 bits make 2 x 2 x 2 x 2 x 2 x 2 x 2 x 2 = 256 patterns. In power notation this is `2^8` ("2 to the power of 8"). One pattern is 0, so the numbers run from 0 to 255.' },
+      { type: 'text', text: 'For `00000101`, only 4 and 1 are on, so the byte means 4 + 1 = 5.\nAll bits off gives 0. All bits on gives 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255.' },
+      { type: 'text', text: '8 bits make 256 patterns, written `2^8` ("2 to the power of 8"). One pattern is 0, so the numbers run from 0 to 255.' },
+      { type: 'text', text: 'To work out the value of a byte:\n1. Write its bits under the values 128 to 1.\n2. Keep the values that sit above a 1.\n3. Add them together.\n4. To load it, put `%` in front, as in `LD A,%00000101`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -122,7 +125,8 @@ export default [
           ['Character', 'one character in single quotes', "'A'"],
         ],
       },
-      { type: 'text', text: 'The mark is what tells the assembler which kind of number it is reading. Without it, `41` means decimal 41, not hex, and `10` is ten, not two. So `0x41` and `$41` are hex, `%101` is binary, and `101` on its own is one hundred and one.\nPick one style and stick with it. This course mostly uses `0x` for hex and `%` for binary.' },
+      { type: 'text', text: 'Without a mark, `41` means decimal 41, not hex.\nThis course mostly uses `0x` for hex and `%` for binary.' },
+      { type: 'text', text: 'To write a number in an instruction:\n1. Choose the form that shows your meaning best.\n2. Add its mark: `0x` for hex, `%` for binary, quotes for a character.\n3. Use it in `LD` as usual, such as `LD B,0x41`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

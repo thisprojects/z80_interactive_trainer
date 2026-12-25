@@ -7,7 +7,8 @@ export default [
     module: 'Control flow',
     intro: 'Instructions normally run top to bottom. A jump sends the processor somewhere else.',
     content: [
-      { type: 'text', text: 'A label is a name for a place in your program, written at the start of a line with a colon: `skip:`. A jump instruction moves the processor to a label instead of the next line.\n`JP label` ("jump") can reach anywhere. `JR label` ("jump relative") is one byte shorter, but only reaches about 128 bytes either way. That is plenty for most loops and decisions. Shorter is not always faster: a `JR` that jumps takes slightly longer than a `JP`.' },
+      { type: 'text', text: 'A label names a place in your program, such as `skip:`. A jump moves the processor there.\n`JP label` can reach anywhere. `JR label` ("jump relative") is one byte shorter but only reaches about 128 bytes. A taken `JR` is slightly slower than `JP`.' },
+      { type: 'text', text: 'To skip some instructions:\n1. Put a label on the line where you want to carry on.\n2. Before the lines to skip, write `JR` or `JP` and that label.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -47,7 +48,8 @@ done:   HALT`,
     intro: 'The flags record what the last instruction produced. `CP` ("compare") sets them for a comparison and `JR Z` or `JR NZ` acts on them.',
     content: [
       { type: 'text', text: 'Most arithmetic instructions leave behind a few one-bit flags. The Zero flag (Z) is set when the result was 0. `CP x` ("compare") works out `A - x` only to set the flags, then throws the answer away, so A is not changed. After `CP`, Z is set if A equals x.' },
-      { type: 'text', text: '`JR Z,label` jumps only if Z is set, and `JR NZ,label` jumps only if it is clear. To run some code only when a condition is true, jump over it when the condition is false:' },
+      { type: 'text', text: '`JR Z,label` jumps only if Z is set, and `JR NZ,label` only if it is clear.' },
+      { type: 'text', text: 'To run code only if A equals a value:\n1. Compare with `CP`.\n2. Jump over the code with `JR NZ,skip` if they differ.\n3. Write the code to run.\n4. Put the label `skip:` after it.' },
       { type: 'compare', high: 'if a == 5:\n    b = 1', z80: 'CP 5\nJR NZ,skip\nLD B,1\nskip:' },
       {
         type: 'code',
@@ -95,7 +97,8 @@ done:   HALT`,
         head: ['After CP x', 'Z', 'C'],
         rows: [['A = x', 'set', 'clear'], ['A < x', 'clear', 'set'], ['A > x', 'clear', 'clear']],
       },
-      { type: 'text', text: '`JR C,label` jumps if A was less, `JR NC,label` if it was not. For an if/else, jump over one branch to reach the other, and end the first branch with a `JR` that skips the second:' },
+      { type: 'text', text: '`JR C,label` jumps if A was less, and `JR NC,label` if it was not.' },
+      { type: 'text', text: 'To choose between two branches:\n1. Compare with `CP`.\n2. Jump to the first branch with `JR C` if A is smaller.\n3. Write the other branch next, and end it with `JR`.\n4. Write the first branch under its label.\n5. Put the second label after both.' },
       { type: 'compare', high: 'if a < 50:\n    show("S")\nelse:\n    show("B")', z80: 'CP 50\nJR C,small\n; else branch\nJR done\nsmall: ; then branch\ndone:' },
       {
         type: 'code',
@@ -141,6 +144,7 @@ done:   HALT`,
     content: [
       { type: 'text', text: '`BIT b,r` looks at bit `b` of a register without changing it. If the bit is 0, the Zero flag is set. If the bit is 1, Zero is clear. So `JR Z` jumps when the bit is off. This is how programs read flags and switches stored in a byte.' },
       { type: 'text', text: 'Bit 7 is the top bit of a byte, worth 128. It is 1 for every value from 128 to 255, and 0 for every value below that.' },
+      { type: 'text', text: 'To act only if a bit is on:\n1. Test it with `BIT b,r`.\n2. Jump past the code with `JR Z` if the bit is off.\n3. Write the code to run.\n4. Put the label after it.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -181,6 +185,7 @@ done:   HALT`,
     intro: 'Chain several tests: all must pass for "and", any one is enough for "or".',
     content: [
       { type: 'text', text: '`CP` leaves A unchanged, so you can test the same value again straight away. For "and", every test is a gate that sends you past the body if it fails. For "or", any test that succeeds sends you straight to the body.' },
+      { type: 'text', text: 'To run code if A matches either of two values:\n1. Compare the first with `CP`, then `JR Z,yes`.\n2. Compare the second with `CP`.\n3. Skip the code with `JR NZ,no`.\n4. Put `yes:` before the code and `no:` after it.' },
       { type: 'compare', high: 'if a == 3 or a == 5:\n    show("Y")', z80: 'CP 3\nJR Z,yes\nCP 5\nJR NZ,no\nyes: ; body\nno:' },
       {
         type: 'code',
@@ -228,6 +233,7 @@ done:   HALT`,
     content: [
       { type: 'text', text: 'P/V is another flag. After `AND`, `OR` or `XOR` it is set when the result has an even number of 1 bits. `JP PE` ("parity even") jumps then, and `JP PO` ("parity odd") jumps when the count is odd. These two work with `JP` but not with `JR`. `OR A` tests A without changing it.' },
       { type: 'text', text: 'Data sent over a noisy line often uses this. The character takes 7 bits and the sender sets the top bit when needed, so that every byte has an even number of 1s. A byte that arrives with an odd number was damaged.' },
+      { type: 'text', text: 'To check the parity of a byte:\n1. Put the byte in A.\n2. Set the flags with `OR A`.\n3. Use `JP PE` for an even count, or `JP PO` for an odd one.' },
       {
         type: 'code',
         code: `        ORG 0x8000

@@ -8,8 +8,9 @@ export default [
     intro: 'The Z80 has no print command, but the ZX Spectrum has printing routines built in.',
     content: [
       { type: 'text', text: 'The routines live in the ROM, the built-in program that comes with the machine. A routine is a piece of code you can run from your own program, which then carries on where it left off.\n`CALL` ("call subroutine") followed by an address runs the routine there. You will write routines of your own later. `RST` ("restart") is a one-byte call to a fixed address, and `RST 0x10` calls the ROM routine that prints the character whose code is in A.' },
-      { type: 'text', text: 'Before anything can be printed, the ROM needs to know where to print. Load A with 2 (the main screen) and `CALL 0x1601`, the ROM routine that opens a channel. Do this once, at the start of every program that prints.' },
+      { type: 'text', text: 'The ROM must first be told where to print. Channel 2 is the main screen.' },
       { type: 'tip', text: 'Opening the channel is a ROM routine too, and it uses the registers. Of A, B, C, D, E, H and L only B keeps its value, so open the channel before you load your own values.' },
+      { type: 'text', text: 'To print a character:\n1. Open the screen once with `LD A,2` and `CALL 0x1601`.\n2. Load the character into A, such as `LD A,\'H\'`.\n3. Print it with `RST 0x10`.\n4. Repeat steps 2 and 3 for each character.' },
       { type: 'compare', high: 'print("H")', z80: "LD A,'H'\nRST 0x10" },
       {
         type: 'code',
@@ -49,7 +50,8 @@ export default [
     module: 'Printing to the screen',
     intro: 'Two more ROM routines turn the number in BC into decimal digits and print them.',
     content: [
-      { type: 'text', text: '`RST 0x10` treats the byte as a character, so 65 prints the letter A. To print 65 as the digits 6 and 5 you use two other ROM routines. Put the number in the register pair `BC`, then `CALL 0x2D2B` (which hands the number to the ROM) and `CALL 0x2DE3` (which prints it). Any number from 0 to 65535 works.' },
+      { type: 'text', text: '`RST 0x10` treats a byte as a character, so 65 prints `A`. Printing the digits 6 and 5 takes two other ROM routines, which work for 0 to 65535.' },
+      { type: 'text', text: 'To print a number:\n1. Open the screen with `CALL 0x1601`, as before.\n2. Put the number in BC.\n3. Use `CALL 0x2D2B` to hand it to the ROM.\n4. Use `CALL 0x2DE3` to print it.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -93,6 +95,7 @@ export default [
     intro: 'Character 13 starts a new line, so a program can print several lines of results.',
     content: [
       { type: 'text', text: 'Print character code 13 with `RST 0x10` and the screen moves to the start of the next line. Together with characters and numbers you can build up readable output a piece at a time: text, then a number, then a new line.' },
+      { type: 'text', text: 'To print on two lines:\n1. Print the first line.\n2. Load A with 13 and use `RST 0x10`.\n3. Print the next line.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -142,9 +145,10 @@ export default [
     module: 'Printing to the screen',
     intro: 'A ROM routine can print a whole piece of text, so you do not need a `RST 0x10` for every character.',
     content: [
-      { type: 'text', text: '`CALL 0x203C` prints a run of characters from memory. Put the address of the first one in the register pair `DE`, and the number of characters in `BC`.' },
+      { type: 'text', text: '`CALL 0x203C` prints a run of characters from memory.' },
       { type: 'text', text: '`DB` ("define byte") stores bytes in your program. `DB "Hello"` stores five, one character code each. A label is a name ending in a colon, such as `msg:`. It stands for the address at that point, so `LD DE,msg` puts the address of the H in DE.' },
-      { type: 'text', text: 'Put data after `HALT`, so the processor never tries to run it as instructions. Labels and `DB` are covered fully in the memory and data types lessons. Labels also mark places to jump to, in the control flow lessons.' },
+      { type: 'text', text: 'Data goes after `HALT`, so it never runs as instructions. Labels also mark places to jump to, in the control flow lessons.' },
+      { type: 'text', text: 'To print a piece of text:\n1. Store it after `HALT` with `DB`, under a label.\n2. Put its address in DE with `LD DE,msg`.\n3. Put the number of characters in BC.\n4. Print it with `CALL 0x203C`.' },
       {
         type: 'code',
         code: `        ORG 0x8000

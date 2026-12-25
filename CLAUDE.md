@@ -23,10 +23,11 @@ python3 -I tools/fuse/run.py --self-test      # give wrong expected values; each
 - Only stop Fuse processes you started yourself.
 
 ## Writing lessons
-Readability comes first: a beginner reading a lesson once, top to bottom, must understand it. These rules are for writing and editing lessons; `docs/lessons.md` covers the structure, schema and tests. `src/data/style.test.js` enforces the lengths, punctuation, intros, hint formatting and code line width. The rest needs a careful read.
+Readability comes first: a beginner reading a lesson once, top to bottom, must understand it. These rules are for writing and editing lessons; `docs/lessons.md` covers the structure, schema and tests. `src/data/style.test.js` enforces the lengths, punctuation, intros, step lists, hint formatting and code line width. The rest needs a careful read.
 
 **Teaching**
 - One idea per lesson. If the title needs "and" to join two unrelated things, split it.
+- Every lesson breaks its method down step by step, as a numbered list with one step to a line. Name the instruction used in each step, and keep the wording plain.
 - Order: what it is for, how it works, a worked example, then any traps (as tips).
 - Explain every term, instruction, flag and ROM address before using it. If something is explained later, say so in words ("in the control flow lessons"), never by lesson number.
 - Say why as well as what. A rule the learner cannot see a reason for gets forgotten.
