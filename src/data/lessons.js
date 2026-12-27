@@ -8,17 +8,13 @@
 // CALL 0x2D2B then CALL 0x2DE3 print BC as a decimal number. See docs/assembler.md.
 
 import values from './lessons/m1-values.js'
-import operators from './lessons/m2-operators.js'
-import io from './lessons/m3-io.js'
-import memory from './lessons/m4-memory.js'
-import control from './lessons/m5-control.js'
-import signed from './lessons/m5b-signed.js'
-import loops from './lessons/m6-loops.js'
-import arrays from './lessons/m7-arrays.js'
-import subroutines from './lessons/m8-subroutines.js'
-import structures from './lessons/m9-structures.js'
-import timing from './lessons/m13-timing.js'
+import changing from './lessons/m2-changing.js'
+import output from './lessons/m3-output.js'
+import conditions from './lessons/m4-conditions.js'
+import loops from './lessons/m5-loops.js'
+import subroutines from './lessons/m6-subroutines.js'
+import data from './lessons/m7-data.js'
 
-const lessons = [...values, ...operators, ...io, ...memory, ...control, ...loops, ...arrays, ...subroutines, ...structures, ...timing, ...signed]
+const lessons = [...values, ...changing, ...output, ...conditions, ...loops, ...subroutines, ...data]
 
 export default lessons

@@ -4,25 +4,21 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 
 ## The course
 
-The modules run in this order, and a lesson may use anything taught before it:
+The course sticks to core patterns: variables, conditionals, loops, subroutines and data structures. Single-purpose routines and machine features are left out (see [`../intent.md`](../intent.md)). The modules run in this order, and a lesson may use anything taught before it:
 
-1. Values and registers: `LD`, copying, bits and bytes, number forms.
-2. Arithmetic and bits: add, subtract, increment, shifts (`SLA`/`SRL`), masks, `SET`/`RES`, 16-bit values, carry, one lesson for each pair of rotates (`RLCA`/`RRCA`, `RLC`/`RRC`, `RLA`/`RRA`, `RL`/`RR`), `SBC HL`.
-3. Printing to the screen: opening the screen (`CALL 0x1601`), `RST 0x10` for characters and newlines, the ROM number printer (`CALL 0x2D2B`, `CALL 0x2DE3`), and printing a string (`CALL 0x203C`).
-4. Memory and data types: addresses, pointers, arrays, words, 32-bit sums with `ADD`/`ADC HL`, `EQU`, instructions as bytes, the Spectrum memory map, lengths with `$`.
-5. Control flow: jumps, flags and `CP`, if/else, `BIT`, combined conditions, parity.
-6. Loops: counters, `DJNZ`, while loops, accumulating, nesting, which instructions set flags (16-bit counts), shift-and-add multiplying, counting bits, binary division, hex digits, decimal arithmetic (`DAA`), multi-byte BCD, `RLD`/`RRD`.
-7. Arrays and strings: looping over arrays, strings, `LDIR`, `CPIR`, maximum and minimum, checksums, sorting, removing duplicates, comparing strings, text to number, `LDI`/`CPI`.
-8. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers, `EX DE,HL`, `EXX`, data after a `CALL` with `EX (SP),HL`, documenting routines, the stack pointer.
-9. Data structures: records, `IX`, stepping `IX` through a list of records, parameters on the stack, lookup tables, jump tables (`JP (HL)`), linked lists and queues (walking, removing, joining).
-10. Time and interrupts: T-states, the FRAMES counter, your own handler in interrupt mode 2.
-11. Signed numbers: negative numbers (two's complement, wraparound, `NEG`), halving with `SRA`, the Sign flag, overflow, signed comparison, sign extension.
+1. Values and variables: `LD`, copying, number forms, variables with `DB`, `EQU`, register pairs, words with `DW`.
+2. Changing values: add, subtract, increment, shifts (`SLA`/`SRL`), masks.
+3. Seeing results: printing a character, a number and a string through the ROM.
+4. Conditional logic: jumps, flags and `CP`, if/else, combined conditions, single bits.
+5. Loops: counters, `DJNZ`, while loops, building a total, nesting.
+6. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers.
+7. Data structures: pointers, arrays, strings, searching, maximum and minimum, lists, `LDIR`, records, `IX`, lookup and jump tables, linked lists.
 
-Custom handlers need interrupt mode 2: in mode 1, and for the `RST` vectors, a real Spectrum has ROM at those addresses.
+Every lesson has the same order: what it is for, numbered steps, one worked example, then any tips.
 
 ## A lesson's shape
 
-- `content` is a list of blocks shown in order: `text` (with `` `inline code` ``), `code` (a worked example), `compare` (a high-level language beside the Z80 version: "in Python you would write this, in Z80 you write that"), `tip` and `table`.
+- `content` is a list of blocks shown in order: `text` (with `` `inline code` ``), `code` (a worked example), `compare` (a high-level language beside the Z80 version), `tip` and `table`.
 - `task` and `starterCode` set the exercise. The task should be as simple as the worked example: the same technique with one small change. Add no extra steps and no new topics. Say what to do; the lesson text and hints are where the how belongs.
 - A lesson about a feature that a result cannot show (a macro, `IF`, `$`) names it in `requires.words`, so the task cannot be passed without it.
 - `tests` are checked exactly as for challenges. Use several cases including edge cases, and set up the registers or memory the task describes. Tests start with junk in every register and in free memory from 0x8000, as a real machine might: if a task says a register starts at 0, put it in `setup`, and set up any byte you expect to be unchanged. In a task that prints, a register input must be B: `CALL 0x1601` overwrites the other main registers.

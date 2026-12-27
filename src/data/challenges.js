@@ -22,7 +22,7 @@ const challenges = [
     task: ['Print the numbers 10 down to 1, one per line.', 'Then print the word Liftoff! on its own line.'],
     explanation: 'Counting down is just as common as counting up, and loops often finish when a counter reaches zero.',
     starterCode: '        ORG 0x8000\n        LD A,2\n        CALL 0x1601     ; open the main screen channel\n\n        ; RST 0x10 prints the character in A (13 = newline)\n        ; number: LD BC,n / CALL 0x2D2B / CALL 0x2DE3\n\n        HALT\n',
-    uses: ['djnz', 'strings', 'print-number', 'newlines', 'stack'],
+    uses: ['djnz', 'strings', 'print-number', 'print-char', 'stack'],
     hints: [
       { title: 'Hint 1', body: 'DJNZ decrements B and jumps if the result is not zero.' },
       { title: 'Hint 2', body: 'DJNZ ends the loop when B reaches 0, so think about how your printed value relates to B.' },
@@ -198,39 +198,6 @@ done:   HALT
     ],
   },
   {
-    id: 'absolute-value',
-    title: 'Stay Positive',
-    difficulty: 'beginner',
-    category: 'conditionals',
-    description: 'Register A holds a signed 8-bit number (so 251 means -5).',
-    task: ['Replace A with its absolute value.', 'Positive numbers and zero must not change.'],
-    explanation: 'The same byte can mean different values depending on how you read it.',
-    starterCode: '        ORG 0x8000\n\n        ; A is a signed number\n\n        HALT\n',
-    uses: ['testing-bits', 'wraparound'],
-    hints: [
-      { title: 'Hint 1', body: 'First work out whether the number is negative. In a signed number the top bit (bit 7) is 1 for negative values.' },
-      { title: 'Hint 2', body: 'NEG turns A into 0 - A.' },
-      { title: 'Hint 3', body: 'In outline: test bit 7 of A. If it is clear the number is already positive and you are done; otherwise negate it.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'BIT 7,A sets Z when the number is non-negative. NEG then turns a negative number into its positive value.',
-        code: `        ORG 0x8000
-        BIT 7,A         ; Z is set if bit 7 is 0 (positive)
-        JR Z,done
-        NEG             ; A = 0 - A
-done:   HALT
-`,
-      },
-    ],
-    tests: [
-      { name: '-5 becomes 5', setup: { registers: { A: 251 } }, expect: { registers: { A: 5 } } },
-      { name: '5 stays 5', setup: { registers: { A: 5 } }, expect: { registers: { A: 5 } } },
-      { name: '0 stays 0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
-      { name: '-1 becomes 1', setup: { registers: { A: 255 } }, expect: { registers: { A: 1 } } },
-    ],
-  },
-  {
     id: 'fizzbuzz',
     title: 'FizzBuzz',
     difficulty: 'advanced',
@@ -245,7 +212,7 @@ done:   HALT
     ],
     explanation: 'FizzBuzz combines loops, conditionals and output. The Z80 has no divide instruction, which makes spotting multiples an interesting puzzle.',
     starterCode: '        ORG 0x8000\n        LD A,2\n        CALL 0x1601     ; open the main screen channel\n\n        ; B = N\n        ; RST 0x10 prints the character in A (13 = newline)\n        ; number: LD BC,n / CALL 0x2D2B / CALL 0x2DE3\n\n        HALT\n',
-    uses: ['djnz', 'if-equal', 'subroutine', 'strings', 'newlines', 'preserving'],
+    uses: ['djnz', 'if-equal', 'subroutine', 'strings', 'print-char', 'preserving'],
     hints: [
       { title: 'Hint 1', body: 'You do not need to divide. A counter that counts down from 3 and resets can tell you when a multiple of 3 has arrived.' },
       { title: 'Hint 2', body: 'Use a second counter for 5.' },
@@ -663,7 +630,7 @@ done:   HALT
     task: ['B and C each hold a number from 0 to 255.', 'Leave B multiplied by C in the 16-bit register HL.'],
     explanation: 'The largest answer is 255 * 255 = 65025, which does not fit in a byte. The Z80 has no multiply instruction.',
     starterCode: '        ORG 0x8000\n\n        ; B and C contain numbers from 0 to 255\n\n        HALT\n',
-    uses: ['sixteen-bit', 'djnz'],
+    uses: ['sixteen-bit', 'djnz', 'arrays'],
     hints: [
       { title: 'Hint 1', body: 'Multiplication is repeated addition. Add C to a running 16-bit total, B times.' },
       { title: 'Hint 2', body: 'The running total must be 16 bits, so it lives in HL and C has to be widened into DE (with D = 0).' },
@@ -692,140 +659,6 @@ done:   HALT
       { name: 'zero multiplier', setup: { registers: { B: 0, C: 77 } }, expect: { registers: { HL: 0 } } },
       { name: 'zero multiplicand', setup: { registers: { B: 9, C: 0 } }, expect: { registers: { HL: 0 } } },
       { name: '1 * 255', setup: { registers: { B: 1, C: 255 } }, expect: { registers: { HL: 255 } } },
-    ],
-  },
-  {
-    id: 'popcount',
-    title: 'Count the Ones',
-    difficulty: 'intermediate',
-    category: 'loops',
-    description: 'Every byte is eight bits, each either 0 or 1. How many are 1?',
-    task: ['Register A holds a byte.', 'Put the number of bits in A that are 1 into register B.'],
-    explanation: 'This "population count" is used in parity checks and bitmaps.',
-    starterCode: '        ORG 0x8000\n\n        ; A contains a byte\n\n        HALT\n',
-    uses: ['doubling-halving', 'if-else', 'loop-counter'],
-    hints: [
-      { title: 'Hint 1', body: 'Look at each of the eight bits in turn. A shift moves a bit out of the register into the carry flag.' },
-      { title: 'Hint 2', body: 'SRL A shifts right and leaves the old bit 0 in carry. JR NC skips the count when the bit was 0.' },
-      { title: 'Hint 3', body: 'You need an eight-times loop. DJNZ owns B, but B is also your answer, so count the loop in C instead.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Shift out each bit, and count those that land in carry.',
-        code: `        ORG 0x8000
-        LD B,0          ; number of ones
-        LD C,8          ; bits to examine
-loop:   SRL A           ; bit 0 goes into carry
-        JR NC,skip      ; it was 0
-        INC B           ; it was 1
-skip:   DEC C
-        JR NZ,loop
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: '0', setup: { registers: { A: 0 } }, expect: { registers: { B: 0 } } },
-      { name: '255', setup: { registers: { A: 255 } }, expect: { registers: { B: 8 } } },
-      { name: '0xA5', setup: { registers: { A: 165 } }, expect: { registers: { B: 4 } } },
-      { name: '0x80', setup: { registers: { A: 128 } }, expect: { registers: { B: 1 } } },
-      { name: '0x7F', setup: { registers: { A: 127 } }, expect: { registers: { B: 7 } } },
-      { name: '1', setup: { registers: { A: 1 } }, expect: { registers: { B: 1 } } },
-    ],
-  },
-  {
-    id: 'string-compare',
-    title: 'Same Text?',
-    difficulty: 'intermediate',
-    category: 'memory',
-    description: 'Is one piece of text the same as another?',
-    task: ['Create two zero-terminated strings called first and second, each holding the text stone.', 'Put 1 in register B if the two strings are identical, otherwise 0.'],
-    explanation: 'Equal strings have the same characters and end in the same place.',
-    starterCode: '        ORG 0x8000\n\n        ; define first and second (each ends with 0) after HALT\n\n        HALT\n',
-    uses: ['strings', 'pointers', 'if-equal'],
-    hints: [
-      { title: 'Hint 1', body: 'Walk along both strings at once, comparing one character at a time.' },
-      { title: 'Hint 2', body: 'If a pair of characters differs, the strings are different. If they match and are both the terminating 0, they are the same.' },
-      { title: 'Hint 3', body: 'CP (HL) compares A with the byte HL points at. Load the character from (DE) into A first.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Compare character pairs until a difference or the terminator.',
-        code: `        ORG 0x8000
-        LD HL,first
-        LD DE,second
-        LD B,0          ; assume different
-loop:   LD A,(DE)       ; character from the second string
-        CP (HL)         ; same as the first?
-        JR NZ,done      ; no: different
-        OR A            ; both the 0 terminator?
-        JR Z,same
-        INC HL
-        INC DE
-        JR loop
-same:   LD B,1
-done:   HALT
-first:  DB "stone",0
-second: DB "stone",0
-`,
-      },
-    ],
-    tests: [
-      { name: 'stone, stone', expect: { registers: { B: 1 } } },
-      { name: 'stone, stove', setup: { memory: { second: [115, 116, 111, 118, 101, 0] } }, expect: { registers: { B: 0 } } },
-      { name: 'stone, ston', setup: { memory: { second: [115, 116, 111, 110, 0] } }, expect: { registers: { B: 0 } } },
-      { name: 'ston, stone', setup: { memory: { first: [115, 116, 111, 110, 0] } }, expect: { registers: { B: 0 } } },
-      { name: 'both empty', setup: { memory: { first: [0], second: [0] } }, expect: { registers: { B: 1 } } },
-    ],
-  },
-  {
-    id: 'bubble-sort',
-    title: 'Sort It Out',
-    difficulty: 'advanced',
-    category: 'memory',
-    description: 'Put a list of numbers in order, smallest first.',
-    task: ['HL points at an array of bytes and B holds how many there are (at least 2).', 'Sort the array in place so it is in ascending order.'],
-    explanation: 'Sorting is a classic exercise, needed wherever data has to be put in order.',
-    starterCode: '        ORG 0x8000\n\n        ; HL = start of the array, B = number of elements (>= 2)\n\n        HALT\n',
-    uses: ['array-loop', 'if-else', 'nested-loops', 'stack'],
-    hints: [
-      { title: 'Hint 1', body: 'Compare each element with the one after it, and swap them if the first is larger. One sweep carries the biggest value to the end.' },
-      { title: 'Hint 2', body: 'Repeat the sweep, each time over one fewer element, until only one is left. That is an outer loop around an inner loop.' },
-      { title: 'Hint 3', body: 'Keep the outer count in C and the inner count in B. PUSH HL before a sweep and POP it afterwards to go back to the start.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Bubble sort: n - 1 sweeps, each swapping out-of-order neighbours.',
-        code: `        ORG 0x8000
-        LD C,B
-        DEC C           ; C = number of sweeps
-outer:  PUSH HL         ; remember the start
-        LD B,C          ; comparisons in this sweep
-inner:  LD A,(HL)       ; element
-        INC HL
-        CP (HL)         ; compare with its neighbour
-        JR C,ok         ; already in order
-        JR Z,ok
-        LD D,(HL)       ; swap the pair
-        LD (HL),A
-        DEC HL
-        LD (HL),D
-        INC HL
-ok:     DJNZ inner
-        POP HL          ; back to the start
-        DEC C
-        JR NZ,outer
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: 'mixed six', setup: { registers: { HL: 36864, B: 6 }, memory: { '36864': [5, 3, 8, 1, 9, 2] } }, expect: { memory: { '36864': [1, 2, 3, 5, 8, 9] } } },
-      { name: 'already sorted', setup: { registers: { HL: 37120, B: 3 }, memory: { '37120': [1, 2, 3] } }, expect: { memory: { '37120': [1, 2, 3] } } },
-      { name: 'reversed', setup: { registers: { HL: 37376, B: 4 }, memory: { '37376': [9, 7, 4, 1] } }, expect: { memory: { '37376': [1, 4, 7, 9] } } },
-      { name: 'duplicates and a neighbour', setup: { registers: { HL: 37632, B: 4 }, memory: { '37632': [7, 7, 0, 7, 55] } }, expect: { memory: { '37632': [0, 7, 7, 7, 55] } } },
-      { name: 'a smaller byte just past the array', setup: { registers: { HL: 0x9500, B: 3 }, memory: { 0x9500: [9, 5, 7, 0] } }, expect: { memory: { 0x9500: [5, 7, 9, 0] } } },
-      { name: 'two items', setup: { registers: { HL: 37888, B: 2 }, memory: { '37888': [2, 1] } }, expect: { memory: { '37888': [1, 2] } } },
     ],
   },
   {
@@ -926,41 +759,6 @@ done:   HALT
     ],
   },
   {
-    id: 'bcd-total',
-    title: 'Decimal Total',
-    difficulty: 'intermediate',
-    category: 'arithmetic',
-    description: 'A till adds up prices stored with one decimal digit per half-byte.',
-    task: ['HL points at an array of two-digit decimal (BCD) numbers and B holds how many there are (at least 1).', 'Add them up as decimal numbers, leaving the BCD total in A. The total is at most 99.'],
-    explanation: 'In BCD the byte 0x47 means forty-seven. Plain binary addition of such bytes gives the wrong digits.',
-    starterCode: '        ORG 0x8000\n\n        ; HL = array of BCD numbers, B = how many\n\n        HALT\n',
-    uses: ['bcd', 'array-loop', 'accumulate'],
-    hints: [
-      { title: 'Hint 1', body: 'Start the total at zero and add the elements one at a time, like any array sum.' },
-      { title: 'Hint 2', body: 'After each ADD, the total must be repaired before you add the next number.' },
-      { title: 'Hint 3', body: 'The repair instruction is DAA, straight after the ADD.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'A running BCD sum: ADD then DAA, element by element.',
-        code: `        ORG 0x8000
-        XOR A           ; total = 0
-loop:   ADD A,(HL)      ; add the next number
-        DAA             ; repair it as decimal
-        INC HL
-        DJNZ loop
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: '12 + 34 + 25', setup: { registers: { HL: 36864, B: 3 }, memory: { '36864': [18, 52, 37] } }, expect: { registers: { A: 113 } } },
-      { name: '9 + 9 + 9', setup: { registers: { HL: 37120, B: 3 }, memory: { '37120': [9, 9, 9] } }, expect: { registers: { A: 39 } } },
-      { name: 'one number', setup: { registers: { HL: 37376, B: 1 }, memory: { '37376': [153] } }, expect: { registers: { A: 153 } } },
-      { name: '45 + 54', setup: { registers: { HL: 37632, B: 2 }, memory: { '37632': [69, 84] } }, expect: { registers: { A: 153 } } },
-    ],
-  },
-  {
     id: 'record-total',
     title: 'Stock Take',
     difficulty: 'intermediate',
@@ -998,80 +796,6 @@ stock:  DB 1,5,100
       { name: 'one of each', setup: { memory: { stock: [1, 1, 9, 2, 1, 9, 3, 1, 9] } }, expect: { registers: { A: 3 } } },
       { name: 'empty shelves', setup: { memory: { stock: [1, 0, 9, 2, 0, 9, 3, 0, 9] } }, expect: { registers: { A: 0 } } },
       { name: 'total of 255', setup: { memory: { stock: [1, 100, 0, 2, 100, 0, 3, 55, 0] } }, expect: { registers: { A: 255 } } },
-    ],
-  },
-  {
-    id: 'insert-gap',
-    title: 'Make Some Room',
-    difficulty: 'intermediate',
-    category: 'memory',
-    description: 'Sometimes you need to open a gap at the start of a block of data.',
-    task: ['HL points at the start of a block and BC holds its length in bytes (at least 1). The byte just after the block is free to use.', 'Move every byte of the block up one address, and put a 0 in the first position.'],
-    explanation: 'The old and new positions of the data overlap.',
-    starterCode: '        ORG 0x8000\n\n        ; HL = start of the block, BC = its length\n\n        HALT\n',
-    uses: ['block-copy', 'sixteen-bit', 'pointers'],
-    hints: [
-      { title: 'Hint 1', body: 'Copy from the end of the block towards the start so nothing is overwritten before it has moved.' },
-      { title: 'Hint 2', body: 'LDDR copies backwards. HL must start at the last byte of the block and DE one byte beyond it.' },
-      { title: 'Hint 3', body: 'After LDDR, HL points one byte below the block start. Step it forward once to write the 0.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'LDDR from the last byte, then write a zero at the front.',
-        code: `        ORG 0x8000
-        ADD HL,BC
-        DEC HL          ; HL = last byte of the block
-        LD D,H
-        LD E,L
-        INC DE          ; DE = one past it
-        LDDR            ; copy backwards, BC bytes
-        INC HL          ; HL = the block start again
-        LD (HL),0
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: 'four bytes', setup: { registers: { HL: 36864, BC: 4 }, memory: { '36864': [1, 2, 3, 4, 9] } }, expect: { memory: { '36864': [0, 1, 2, 3, 4] } } },
-      { name: 'one byte', setup: { registers: { HL: 37120, BC: 1 }, memory: { '37120': [7, 255] } }, expect: { memory: { '37120': [0, 7] } } },
-      { name: 'ten bytes', setup: { registers: { HL: 37376, BC: 10 }, memory: { '37376': [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 77] } }, expect: { memory: { '37376': [0, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] } } },
-    ],
-  },
-  {
-    id: 'bit-reverse',
-    title: 'Mirror the Bits',
-    difficulty: 'intermediate',
-    category: 'arithmetic',
-    description: 'Flip a byte end to end, so that its lowest bit becomes its highest.',
-    task: ['Register A holds a byte.', 'Reverse the order of its bits, so in binary 00000001 becomes 10000000 and 00010010 becomes 01001000.', 'Leave the result in A.'],
-    explanation: 'Reversing bits is used in graphics (mirroring a sprite) and in signal processing.',
-    starterCode: '        ORG 0x8000\n\n        ; A contains a byte\n\n        HALT\n',
-    uses: ['rotate-a-carry', 'rotate-carry', 'djnz'],
-    hints: [
-      { title: 'Hint 1', body: 'Take the bits from one end of A and add them to the other end of a second register, one at a time.' },
-      { title: 'Hint 2', body: 'A rotate or shift right drops A\'s lowest bit into the carry flag. A rotate left through carry brings that carry in at the bottom of another register.' },
-      { title: 'Hint 3', body: 'Repeat eight times with DJNZ. Each time, the earlier bits are pushed one place further up, so the first bit taken ends at the top.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: "RRA then RL, eight times.",
-        code: `        ORG 0x8000
-        LD B,8          ; bits to move
-        LD C,0          ; the reversed byte is built here
-loop:   RRA             ; bit 0 of A goes into carry
-        RL C            ; carry comes in at the bottom of C, pushing earlier bits up
-        DJNZ loop
-        LD A,C
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: '0x01', setup: { registers: { A: 0x01 } }, expect: { registers: { A: 0x80 } } },
-      { name: '0x12', setup: { registers: { A: 0x12 } }, expect: { registers: { A: 0x48 } } },
-      { name: '0xA5', setup: { registers: { A: 0xa5 } }, expect: { registers: { A: 0xa5 } } },
-      { name: '0x0F', setup: { registers: { A: 0x0f } }, expect: { registers: { A: 0xf0 } } },
-      { name: '0x00', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
     ],
   },
   {
@@ -1119,206 +843,6 @@ right:  INC B
       { name: 'down', setup: { registers: { A: 1, B: 10, C: 20 } }, expect: { registers: { B: 10, C: 21 } } },
       { name: 'left', setup: { registers: { A: 2, B: 10, C: 20 } }, expect: { registers: { B: 9, C: 20 } } },
       { name: 'right', setup: { registers: { A: 3, B: 10, C: 20 } }, expect: { registers: { B: 11, C: 20 } } },
-    ],
-  },
-  {
-    id: 'xor-checksum',
-    title: 'Has It Changed?',
-    difficulty: 'intermediate',
-    category: 'memory',
-    description: 'A checksum boils a block of bytes down to a single byte, so a program can tell later whether the block has changed.',
-    task: ['HL holds the address of a block and B its length, from 1 to 255.', 'Leave in A the exclusive OR of all the bytes in the block.'],
-    explanation: 'If any one byte of the block changes, the result changes too.',
-    starterCode: '        ORG 0x8000\n\n        ; HL = block, B = length\n\n        HALT\n',
-    uses: ['masks', 'array-loop', 'djnz'],
-    hints: [
-      { title: 'Hint 1', body: 'Keep a running value in A, starting at 0.' },
-      { title: 'Hint 2', body: 'XOR works on a byte in memory too: XOR (HL).' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'XOR each byte into A.',
-        code: `        ORG 0x8000
-        XOR A           ; start from 0
-next:   XOR (HL)
-        INC HL
-        DJNZ next
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: 'five bytes', setup: { registers: { HL: 0x9000, B: 5 }, memory: { 0x9000: [23, 4, 91, 17, 60] } }, expect: { registers: { A: 23 ^ 4 ^ 91 ^ 17 ^ 60 } } },
-      { name: 'one byte', setup: { registers: { HL: 0x9000, B: 1 }, memory: { 0x9000: [200, 99] } }, expect: { registers: { A: 200 } } },
-      { name: 'pairs cancel', setup: { registers: { HL: 0x9100, B: 4 }, memory: { 0x9100: [7, 7, 255, 255, 3] } }, expect: { registers: { A: 0 } } },
-    ],
-  },
-  {
-    id: 'even-parity',
-    title: 'Even Parity',
-    difficulty: 'intermediate',
-    category: 'conditionals',
-    description: 'Text sent down a noisy line often uses seven bits for the character and the eighth as a check, chosen so that the number of 1 bits is even.',
-    task: ['A holds a seven-bit character, 0 to 127.', 'Set bit 7 if that is needed to make the number of 1 bits in A even. Otherwise leave A alone.'],
-    explanation: 'The receiver counts the 1 bits. An odd count means a bit was damaged on the way.',
-    starterCode: '        ORG 0x8000\n\n        ; A = character\n\n        HALT\n',
-    uses: ['parity', 'bit-twiddle'],
-    hints: [
-      { title: 'Hint 1', body: 'You do not have to count the bits: a flag already knows whether the count is even.' },
-      { title: 'Hint 2', body: 'After OR A, JP PE jumps when A has an even number of 1 bits.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'OR A reads the parity; set bit 7 only when it is odd.',
-        code: `        ORG 0x8000
-        OR A            ; flags from A: P/V is the parity
-        JP PE,done      ; already even
-        SET 7,A
-done:   HALT
-`,
-      },
-    ],
-    tests: [
-      { name: 'no 1 bits', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
-      { name: 'one 1 bit', setup: { registers: { A: 1 } }, expect: { registers: { A: 129 } } },
-      { name: "'A' has two", setup: { registers: { A: 65 } }, expect: { registers: { A: 65 } } },
-      { name: "'C' has three", setup: { registers: { A: 67 } }, expect: { registers: { A: 195 } } },
-      { name: 'seven 1 bits', setup: { registers: { A: 127 } }, expect: { registers: { A: 255 } } },
-    ],
-  },
-  {
-    id: 'divide-16',
-    title: 'Long Division',
-    difficulty: 'advanced',
-    category: 'arithmetic',
-    description: 'Divide a 16-bit number by an 8-bit one.',
-    task: ['HL holds a number and C a divisor from 1 to 255.', 'Leave the whole-number answer in HL and the remainder in A.'],
-    explanation: 'The Z80 has no divide instruction. The answer can need all sixteen bits.',
-    starterCode: '        ORG 0x8000\n\n        ; HL = number, C = divisor\n\n        HALT\n',
-    uses: ['shift-multiply', 'while-loops', 'rotate-a-carry'],
-    hints: [
-      { title: 'Hint 1', body: 'Subtracting the divisor over and over and counting works. A much faster way is long division in binary, one bit at a time, sixteen times.' },
-      { title: 'Hint 2', body: 'ADD HL,HL pushes the top bit of HL into Carry, and RLA takes it into the remainder in A. The empty bottom bit of HL is where the next bit of the answer goes.' },
-      { title: 'Hint 3', body: 'If the remainder passed 255 (Carry set after RLA) or is at least C, take C away and set the bottom bit with INC L.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Sixteen steps of binary long division. The answer builds up in HL as the number is shifted out of it.',
-        code: `        ORG 0x8000
-        XOR A           ; the remainder
-        LD B,16         ; one step for each bit
-step:   ADD HL,HL       ; top bit of the number into carry...
-        RLA             ; ...and into the remainder
-        JR C,take       ; past 255: the divisor fits
-        CP C
-        JR C,next       ; too small: this answer bit is 0
-take:   SUB C
-        INC L           ; this answer bit is 1
-next:   DJNZ step
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: '1000 / 7', setup: { registers: { HL: 1000, C: 7 } }, expect: { registers: { HL: 142, A: 6 } } },
-      { name: '65535 / 255', setup: { registers: { HL: 65535, C: 255 } }, expect: { registers: { HL: 257, A: 0 } } },
-      { name: 'smaller than the divisor', setup: { registers: { HL: 5, C: 9 } }, expect: { registers: { HL: 0, A: 5 } } },
-      { name: '65000 / 254', setup: { registers: { HL: 65000, C: 254 } }, expect: { registers: { HL: 255, A: 230 } } },
-      { name: '999 / 200', setup: { registers: { HL: 999, C: 200 } }, expect: { registers: { HL: 4, A: 199 } } },
-      { name: '40000 / 4', setup: { registers: { HL: 40000, C: 4 } }, expect: { registers: { HL: 10000, A: 0 } } },
-    ],
-  },
-  {
-    id: 'add-unique',
-    title: 'No Duplicates',
-    difficulty: 'advanced',
-    category: 'memory',
-    description: 'Keep a list in which every value appears only once.',
-    task: ['The byte at 0x9000 is the length of a list, and the entries start at 0x9001. The list holds at most 8.', 'If the value in A is not in the list, add it to the end and update the length.', 'Put 1 in B if the value is new but the list is full. Otherwise put 0 in B.'],
-    explanation: 'A list that grows needs both a length and a limit, and an empty list is worth thinking about on its own.',
-    starterCode: '        ORG 0x8000\n\n        ; A = value, length at 0x9000, entries from 0x9001\n\n        HALT\n',
-    uses: ['search'],
-    hints: [
-      { title: 'Hint 1', body: 'Search the list first, and only add if the value is missing.' },
-      { title: 'Hint 2', body: 'CPIR with BC = 0 searches 65,536 bytes, so skip the search when the list is empty.' },
-      { title: 'Hint 3', body: 'The first free slot is at 0x9001 + length. Check the length against 8 before you write there.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'Search unless empty, then check for room and append.',
-        code: `        ORG 0x8000
-        LD E,A          ; keep the value
-        LD A,(0x9000)
-        OR A
-        JR Z,append     ; empty: nothing to search
-        LD C,A
-        LD B,0
-        LD HL,0x9001
-        LD A,E
-        CPIR
-        JR Z,ok         ; already there
-append: LD A,(0x9000)
-        CP 8
-        JR NC,full
-        LD C,A
-        LD B,0
-        LD HL,0x9001
-        ADD HL,BC       ; the first free slot
-        LD (HL),E
-        LD HL,0x9000
-        INC (HL)        ; one more entry
-ok:     LD B,0
-        HALT
-full:   LD B,1
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: 'new value, with the same byte left just past the list', setup: { registers: { A: 7 }, memory: { 0x9000: [2, 4, 9, 7, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [3, 4, 9, 7, 0] } } },
-      { name: 'first entry', setup: { registers: { A: 5 }, memory: { 0x9000: [0, 0, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [1, 5, 0] } } },
-      { name: 'empty list with an old value left behind', setup: { registers: { A: 5 }, memory: { 0x9000: [0, 5, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [1, 5, 0] } } },
-      { name: 'new value', setup: { registers: { A: 7 }, memory: { 0x9000: [2, 4, 9, 0, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [3, 4, 9, 7, 0] } } },
-      { name: 'already there', setup: { registers: { A: 9 }, memory: { 0x9000: [2, 4, 9, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [2, 4, 9, 0] } } },
-      { name: 'full', setup: { registers: { A: 20 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { B: 1 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } } },
-      { name: 'full, but already there', setup: { registers: { A: 8 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { B: 0 }, memory: { 0x9000: [8, 1, 2, 3, 4, 5, 6, 7, 8, 0] } } },
-    ],
-  },
-  {
-    id: 'bcd-add',
-    title: 'The High Score',
-    difficulty: 'advanced',
-    category: 'arithmetic',
-    description: 'Game scores are often kept as decimal digits, two to a byte, so they can be shown without any division.',
-    task: ['HL and DE each hold the address of a decimal number stored two digits per byte, lowest byte first. B holds the number of bytes.', 'Add the number at DE to the number at HL, leaving the result at HL. Do not change the number at DE.'],
-    explanation: '1234 is stored as the bytes 0x34 and 0x12. A carry out of the last byte is thrown away.',
-    starterCode: '        ORG 0x8000\n\n        ; HL = total, DE = amount to add, B = bytes\n\n        HALT\n',
-    uses: ['bcd', 'carry', 'array-loop', 'djnz'],
-    hints: [
-      { title: 'Hint 1', body: 'Add one byte at a time, lowest first, taking the carry with you.' },
-      { title: 'Hint 2', body: 'ADC A,(HL) adds the carry too, and DAA turns the result back into two decimal digits.' },
-      { title: 'Hint 3', body: 'Clear the carry once, before the loop. INC of a pair and DJNZ leave it alone.' },
-      {
-        title: 'Spoiler: full solution',
-        spoiler: true,
-        body: 'ADC then DAA for each byte, with the carry passed along.',
-        code: `        ORG 0x8000
-        OR A            ; clear carry before the first byte
-next:   LD A,(DE)
-        ADC A,(HL)
-        DAA
-        LD (HL),A
-        INC DE          ; neither INC touches the carry
-        INC HL
-        DJNZ next
-        HALT
-`,
-      },
-    ],
-    tests: [
-      { name: '089995 + 001238', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 3 }, memory: { 0x9000: [0x95, 0x99, 0x08, 0], 0x9100: [0x38, 0x12, 0x00] } }, expect: { memory: { 0x9000: [0x33, 0x12, 0x09, 0], 0x9100: [0x38, 0x12, 0x00] } } },
-      { name: 'one byte', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 1 }, memory: { 0x9000: [0x15, 0x77], 0x9100: [0x27] } }, expect: { memory: { 0x9000: [0x42, 0x77] } } },
-      { name: 'carry all the way up', setup: { registers: { HL: 0x9000, DE: 0x9100, B: 3 }, memory: { 0x9000: [0x99, 0x99, 0x00], 0x9100: [0x01, 0x00, 0x00] } }, expect: { memory: { 0x9000: [0x00, 0x00, 0x01] } } },
     ],
   },
 ]

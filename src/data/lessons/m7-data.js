@@ -1,0 +1,824 @@
+import { startWith, hints } from './helpers.js'
+
+export default [
+  {
+    id: 'pointers',
+    title: 'Pointers',
+    module: 'Data structures',
+    intro: 'A pointer is an address that tells you where a value is.',
+    content: [
+      { type: 'text', text: 'Keep the address in HL. Then `(HL)` means the byte at that address. `DB 10,20,30` stores three bytes side by side.' },
+      { type: 'text', text: '1. Point HL at the first byte with `LD HL,numbers`.\n2. Read it with `LD A,(HL)`.\n3. Move to the next byte with `INC HL`.\n4. Use `(HL)` again, such as `ADD A,(HL)`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD HL,numbers   ; HL points at the 10
+        LD A,(HL)       ; A = 10
+        INC HL          ; HL points at the 20
+        ADD A,(HL)      ; A = 30
+        INC HL          ; HL points at the 30
+        ADD A,(HL)      ; A = 60
+        HALT
+numbers: DB 10,20,30`,
+      },
+    ],
+    task: ['Make `prices` holding 5, 10, 15 and 20.', 'Add them up with HL.', 'Leave the total in A.'],
+    starterCode: startWith('define prices with DB after HALT'),
+    requires: { words: ['hl', 'inc'] },
+    hints: hints(
+      ['This is the example with one more number.', 'Point HL at prices and load the first byte into A. Then use INC HL and ADD A,(HL) for each of the others.'],
+      'Load the first number, then step and add three times.',
+      `        ORG 0x8000
+        LD HL,prices    ; HL points at the first price
+        LD A,(HL)
+        INC HL
+        ADD A,(HL)      ; 5 + 10
+        INC HL
+        ADD A,(HL)      ; + 15
+        INC HL
+        ADD A,(HL)      ; + 20
+        HALT
+prices: DB 5,10,15,20`,
+    ),
+    tests: [
+      { name: '5,10,15,20 gives 50', expect: { registers: { A: 50 }, memory: { prices: [5, 10, 15, 20] } } },
+      { name: '1,2,3,4 gives 10', setup: { memory: { prices: [1, 2, 3, 4] } }, expect: { registers: { A: 10 } } },
+      { name: '100,0,100,55 gives 255', setup: { memory: { prices: [100, 0, 100, 55] } }, expect: { registers: { A: 255 } } },
+    ],
+  },
+  {
+    id: 'arrays',
+    title: 'Arrays',
+    module: 'Data structures',
+    intro: 'An array is a row of values that you reach by position.',
+    content: [
+      { type: 'text', text: 'Each value is an element, and its index is its position, counting from 0. `ADD HL,DE` adds the pair DE to HL.' },
+      { type: 'text', text: '1. Put the index in E and set D to 0.\n2. Point HL at the array.\n3. Add the index with `ADD HL,DE`.\n4. Read or write `(HL)`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,(choice)   ; A = 2, the index we want
+        LD E,A
+        LD D,0          ; DE = 2
+        LD HL,table     ; HL = start of the array
+        ADD HL,DE       ; HL = table + 2
+        LD A,(HL)       ; A = 30
+        ADD A,1         ; A = 31, memory still holds 30
+        LD (HL),A       ; the array now holds 10,20,31,40
+        HALT
+choice: DB 2
+table:  DB 10,20,30,40`,
+      },
+      { type: 'tip', text: 'An array of 4 elements has indexes 0 to 3. A bigger index reads whatever comes after it.' },
+    ],
+    task: ['Make `scores` holding 10, 20, 30, 40 and 50.', 'A holds an index from 0 to 4.', 'Add 5 to that element.'],
+    starterCode: startWith('A holds the index, from 0 to 4', 'define scores with DB after HALT'),
+    hints: hints(
+      ['Turn the index into a 16-bit number in DE before you change A.', 'Point HL at scores and use ADD HL,DE. Then read through HL, add 5 and write it back.'],
+      'Index into DE, add it to the start, then read, add and write.',
+      `        ORG 0x8000
+        LD E,A
+        LD D,0          ; DE = the index
+        LD HL,scores
+        ADD HL,DE       ; HL points at the chosen element
+        LD A,(HL)       ; read it
+        ADD A,5
+        LD (HL),A       ; write it back
+        HALT
+scores: DB 10,20,30,40,50`,
+    ),
+    tests: [
+      { name: 'index 2', setup: { registers: { A: 2 } }, expect: { memory: { scores: [10, 20, 35, 40, 50] } } },
+      { name: 'index 0, the first', setup: { registers: { A: 0 } }, expect: { memory: { scores: [15, 20, 30, 40, 50] } } },
+      { name: 'index 4, the last', setup: { registers: { A: 4 } }, expect: { memory: { scores: [10, 20, 30, 40, 55] } } },
+      { name: 'other scores', setup: { registers: { A: 3 }, memory: { scores: [1, 2, 3, 4, 5] } }, expect: { memory: { scores: [1, 2, 3, 9, 5] } } },
+    ],
+  },
+  {
+    id: 'array-loop',
+    title: 'Looping over an array',
+    module: 'Data structures',
+    intro: 'A loop can visit every element of an array.',
+    content: [
+      { type: 'text', text: '`$` means "the address here", so `$ - list` counts the bytes since `list`. Adding `\'0\'` turns a digit into its character.' },
+      { type: 'text', text: '1. Point HL at the first element.\n2. Load B with the number of elements.\n3. Work on `(HL)`.\n4. Move on with `INC HL`.\n5. Repeat with `DJNZ`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,list
+        LD B,count      ; 3 elements
+next:   LD A,(HL)
+        ADD A,'0'       ; digit to character
+        RST 0x10
+        INC HL
+        DJNZ next
+        HALT
+list:   DB 7,8,9
+count   EQU $ - list    ; counted by the assembler`,
+        prints: '789',
+      },
+    ],
+    task: ['Make `values` holding 3, 5, 7, 9 and 11.', 'Double every element where it is.'],
+    starterCode: startWith('define the array values with DB after HALT'),
+    hints: hints(
+      ['Define values after HALT. Point HL at it and put its length, 5, in B.', 'Read each element into A, change it, and write it back to the same place. ADD A,A doubles A. Do not forget INC HL, or you will keep editing the same element.'],
+      'Define the array, then a loop that reads, doubles, writes back and steps on.',
+      `        ORG 0x8000
+        LD HL,values
+        LD B,5          ; five elements
+loop:   LD A,(HL)       ; read
+        ADD A,A         ; double
+        LD (HL),A       ; write back
+        INC HL
+        DJNZ loop
+        HALT
+values: DB 3,5,7,9,11`,
+    ),
+    tests: [
+      { name: '3,5,7,9,11', expect: { memory: { values: [6, 10, 14, 18, 22] } } },
+      { name: 'zeros and big values', setup: { memory: { values: [100, 0, 5, 7, 127] } }, expect: { memory: { values: [200, 0, 10, 14, 254] } } },
+      { name: 'a neighbouring byte is untouched', setup: { memory: { values: [1, 2, 3, 4, 5, 9] } }, expect: { memory: { values: [2, 4, 6, 8, 10, 9] } } },
+    ],
+  },
+  {
+    id: 'array-terminator',
+    title: 'End markers',
+    module: 'Data structures',
+    intro: 'A 0 at the end of an array shows a loop where to stop.',
+    content: [
+      { type: 'text', text: 'With an end marker you do not need to count the elements. So 0 cannot be an ordinary element.' },
+      { type: 'text', text: '1. Point HL at the first element.\n2. Read it with `LD A,(HL)`.\n3. Test it with `OR A`.\n4. Stop with `JR Z,done` if it is 0.\n5. Otherwise use it, then `INC HL` and jump back.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,list
+next:   LD A,(HL)       ; read an element
+        OR A            ; sets Zero if it is 0
+        JR Z,done       ; 0 is the end of the array
+        ADD A,'0'       ; turn the digit into its character
+        RST 0x10        ; print it
+        INC HL          ; move to the next one
+        JR next
+done:   HALT
+list:   DB 7,8,9,0      ; the final 0 marks the end`,
+        prints: '789',
+      },
+    ],
+    task: ['Make `nums` holding 4, 9, 15, 2 and then 0.', 'Add them up.', 'Leave the total in D.'],
+    starterCode: startWith('define nums with DB after HALT, ending in 0'),
+    hints: hints(
+      ['Define nums after HALT with DB 4,9,15,2,0. The last 0 is not part of the sum. It marks the end.', 'Keep the running total in D, starting at 0. Loop: read an element into A, use OR A and JR Z to stop at the terminator, otherwise add it to D and INC HL.', 'ADD A,D leaves the sum in A, so copy it back into D with LD D,A before the next element.'],
+      'Clear D, then loop until the terminator, adding each element to D.',
+      `        ORG 0x8000
+        LD HL,nums
+        LD D,0          ; running total
+next:   LD A,(HL)       ; read an element
+        OR A            ; is it the 0 terminator?
+        JR Z,done
+        ADD A,D         ; add the total so far
+        LD D,A          ; keep the new total
+        INC HL
+        JR next
+done:   HALT
+nums:   DB 4,9,15,2,0`,
+    ),
+    tests: [
+      { name: '4,9,15,2 adds up to 30', expect: { registers: { D: 30 } } },
+      { name: 'an empty array', setup: { memory: { nums: [0] } }, expect: { registers: { D: 0 } } },
+      { name: 'a single element', setup: { memory: { nums: [7, 0] } }, expect: { registers: { D: 7 } } },
+      { name: 'a longer array', setup: { memory: { nums: [1, 2, 3, 4, 5, 6, 7, 8, 0] } }, expect: { registers: { D: 36 } } },
+      { name: 'stops at the first 0', setup: { memory: { nums: [5, 5, 0, 9, 9, 0] } }, expect: { registers: { D: 10 } } },
+    ],
+  },
+  {
+    id: 'strings',
+    title: 'Strings',
+    module: 'Data structures',
+    intro: 'A string is an array of characters that ends with 0.',
+    content: [
+      { type: 'text', text: 'You write the 0 yourself, after the text. Each byte is already a character, so you can print it as it is.' },
+      { type: 'text', text: '1. Point HL at the text.\n2. Read a character with `LD A,(HL)`.\n3. Stop at 0, using `OR A` and `JR Z`.\n4. Print it with `RST 0x10`.\n5. Move on with `INC HL` and repeat.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,msg
+next:   LD A,(HL)       ; read a character
+        OR A            ; is it the 0 terminator?
+        JR Z,done
+        RST 0x10        ; print it
+        INC HL          ; next character
+        JR next
+done:   HALT
+msg:    DB "Hi!",0`,
+        prints: 'Hi!',
+      },
+    ],
+    task: ['Make a string `msg` holding `Hello, Z80!`.', 'Print it with a loop.'],
+    starterCode: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+
+        ; define msg with DB after HALT
+
+        HALT
+`,
+    hints: hints(
+      ['Use the loop from the example with your own text.', 'End the string with a 0, so that the loop knows where to stop.'],
+      'The loop from the example.',
+      `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,msg
+next:   LD A,(HL)
+        OR A
+        JR Z,done
+        RST 0x10
+        INC HL
+        JR next
+done:   HALT
+msg:    DB "Hello, Z80!",0`,
+    ),
+    tests: [
+      {"name": "Hello, Z80!", "expect": {"output": "Hello, Z80!"}},
+      {"name": "a shorter string", "setup": {"memory": {"msg": [72, 105, 33, 0]}}, "expect": {"output": "Hi!"}},
+    ],
+  },
+  {
+    id: 'search',
+    title: 'Searching an array',
+    module: 'Data structures',
+    intro: 'A search looks at each element until it finds the one you want.',
+    content: [
+      { type: 'text', text: '`CP (HL)` compares A with the element that HL points at.' },
+      { type: 'text', text: '1. Put the wanted value in A.\n2. Point HL at the array and put its length in B.\n3. Compare with `CP (HL)`.\n4. Jump out with `JR Z,found` on a match.\n5. Otherwise `INC HL` and `DJNZ`.\n6. After the loop, nothing matched.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,data
+        LD B,5
+        LD A,30         ; the value wanted
+next:   CP (HL)
+        JR Z,found
+        INC HL
+        DJNZ next
+        LD A,'N'        ; not found
+        JR show
+found:  LD A,'Y'
+show:   RST 0x10        ; prints Y
+        HALT
+data:   DB 10,20,30,40,50`,
+        prints: 'Y',
+      },
+    ],
+    task: ['Make `text` holding the characters `Hello*Z80`.', 'If it contains `*`, put 1 in D.', 'Otherwise put 0 in D.'],
+    starterCode: startWith('define text with DB after HALT'),
+    hints: hints(
+      ['Use the loop from the example. The array is text, and B is 9.', 'Set D to 0 before the loop. Set it to 1 only when you find a match.'],
+      'Start D at 0, search, set D on a match.',
+      `        ORG 0x8000
+        LD HL,text
+        LD B,9
+        LD D,0
+        LD A,'*'
+next:   CP (HL)
+        JR Z,found
+        INC HL
+        DJNZ next
+        HALT
+found:  LD D,1
+        HALT
+text:   DB "Hello*Z80"`,
+    ),
+    tests: [
+      { name: 'star in the middle', expect: { registers: { D: 1 } } },
+      { name: 'not present', setup: { memory: { text: [72, 101, 108, 108, 111, 45, 90, 56, 48] } }, expect: { registers: { D: 0 } } },
+      { name: 'star at the very end', setup: { memory: { text: [72, 101, 108, 108, 111, 90, 56, 48, 0x2a] } }, expect: { registers: { D: 1 } } },
+      { name: 'star just past the end is not searched', setup: { memory: { text: [72, 101, 108, 108, 111, 90, 56, 48, 49, 0x2a] } }, expect: { registers: { D: 0 } } },
+    ],
+  },
+  {
+    id: 'max-min',
+    title: 'Largest and smallest',
+    module: 'Data structures',
+    intro: 'Keep the best value so far while you loop.',
+    content: [
+      { type: 'text', text: 'This finds the smallest value. Start with 255, because no byte is bigger. For the largest, start at 0 and turn the test round.' },
+      { type: 'text', text: '1. Put 255 in C, the best so far.\n2. Read an element with `LD A,(HL)`.\n3. Compare it with `CP C`.\n4. Skip with `JR NC` if it is not smaller.\n5. Otherwise keep it with `LD C,A`.\n6. Move on with `INC HL` and `DJNZ`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD HL,data
+        LD B,4
+        LD C,255        ; the best so far
+next:   LD A,(HL)
+        CP C
+        JR NC,keep      ; not smaller
+        LD C,A          ; a new best
+keep:   INC HL
+        DJNZ next
+        HALT            ; C = 4
+data:   DB 23,4,91,17`,
+      },
+    ],
+    task: ['HL points at a list and B holds its length.', 'Put the smallest value in C.'],
+    starterCode: `        ORG 0x8000
+
+        ; HL = first byte, B = count
+
+        HALT
+`,
+    hints: hints(
+      ['Use the loop from the example. You do not need to remember where the value was.', 'Start C at 255 and change it when you find a smaller byte.'],
+      'The example without DE.',
+      `        ORG 0x8000
+        LD C,255        ; the best so far
+next:   LD A,(HL)
+        CP C
+        JR NC,keep
+        LD C,A
+keep:   INC HL
+        DJNZ next
+        HALT`,
+    ),
+    tests: [
+      {"name": "23, 4, 91, 17", "setup": {"registers": {"HL": 36864, "B": 4}, "memory": {"36864": [23, 4, 91, 17]}}, "expect": {"registers": {"C": 4}}},
+      {"name": "9, 8, 7", "setup": {"registers": {"HL": 36864, "B": 3}, "memory": {"36864": [9, 8, 7]}}, "expect": {"registers": {"C": 7}}},
+      {"name": "200", "setup": {"registers": {"HL": 36864, "B": 1}, "memory": {"36864": [200]}}, "expect": {"registers": {"C": 200}}},
+    ],
+  },
+  {
+    id: 'no-duplicates',
+    title: 'Adding to a list',
+    module: 'Data structures',
+    intro: 'A list keeps its values and a count of how many it has.',
+    content: [
+      { type: 'text', text: '`DS 2` reserves two empty bytes, so the list has room to grow. Nothing stops you writing past the end, so check first. `INC (HL)` adds 1 to the byte at HL.' },
+      { type: 'text', text: '1. Read the count with `LD A,(length)`.\n2. Stop if the list is full, using `CP` and `JR NC`.\n3. Add the count to the list address with `ADD HL,DE`.\n4. Store the value there.\n5. Add 1 to the count.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+ROOM    EQU 4
+        LD A,(length)
+        CP ROOM
+        JR NC,full
+        LD E,A
+        LD D,0
+        LD HL,list
+        ADD HL,DE       ; first free slot
+        LD (HL),50
+        LD HL,length
+        INC (HL)
+full:   HALT
+length: DB 2
+list:   DB 10,20
+        DS 2            ; room to grow`,
+      },
+    ],
+    task: ['`list` has room for 6 and `length` starts at 0.', 'Add the value in A to the end of the list.', 'Do nothing if the list is full.'],
+    starterCode: startWith('A = value to add'),
+    hints: hints(
+      ['Put the value somewhere safe (C) because you need A for the length.', 'Compare the length with 6. If there is room, compute list + length, store C there, then INC the length.'],
+      'Check, find the free slot, store, count.',
+      `        ORG 0x8000
+        LD C,A          ; keep the value
+        LD A,(length)
+        CP 6
+        JR NC,full
+        LD E,A
+        LD D,0
+        LD HL,list
+        ADD HL,DE
+        LD (HL),C
+        LD HL,length
+        INC (HL)
+full:   HALT
+length: DB 0
+list:   DS 6`,
+    ),
+    tests: [
+      { name: 'into an empty list', setup: { registers: { A: 9 } }, expect: { memory: { length: [1], list: [9] } } },
+      { name: 'into a list of two', setup: { registers: { A: 3 }, memory: { length: [2], list: [1, 2] } }, expect: { memory: { length: [3], list: [1, 2, 3] } } },
+      { name: 'full list', setup: { registers: { A: 7 }, memory: { length: [6], list: [1, 2, 3, 4, 5, 6] } }, expect: { memory: { length: [6], list: [1, 2, 3, 4, 5, 6] } } },
+    ],
+  },
+  {
+    id: 'block-copy',
+    title: 'Copying a block',
+    module: 'Data structures',
+    intro: '`LDIR` copies a row of bytes in one instruction.',
+    content: [
+      { type: 'text', text: 'It copies BC bytes, starting at HL, to the place starting at DE. `DS 3` reserves three empty bytes.' },
+      { type: 'text', text: '1. Point HL at the bytes to copy.\n2. Point DE at the place to copy to.\n3. Put the number of bytes in BC.\n4. Copy with `LDIR`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,src
+        LD DE,dst
+        LD BC,3
+        LDIR            ; copy 3 bytes from src to dst
+        LD A,(dst)
+        RST 0x10        ; prints H
+        HALT
+src:    DB "Hi!"
+dst:    DS 3            ; three empty bytes`,
+        prints: 'H',
+      },
+      { type: 'tip', text: 'BC must not be 0. `LDIR` would then copy 65536 bytes.' },
+    ],
+    task: ['Make `source` holding 1, 2, 3, 4, 5 and 6, and `target` with `DS 6`.', 'Copy `source` into `target`.'],
+    starterCode: startWith('define source (DB) and target (DS) after HALT'),
+    hints: hints(
+      ['Put both blocks after HALT: source with DB and its six values, target with DS 6.', 'Set HL to the source address, DE to the target address and BC to the number of bytes (LD HL,source and so on), then you need one block instruction.'],
+      'Define the two blocks, set up HL, DE and BC, then LDIR.',
+      `        ORG 0x8000
+        LD HL,source
+        LD DE,target
+        LD BC,6
+        LDIR            ; copy BC bytes from (HL) to (DE)
+        HALT
+source: DB 1,2,3,4,5,6
+target: DS 6`,
+    ),
+    tests: [
+      { name: 'copy 1 to 6', expect: { memory: { source: [1, 2, 3, 4, 5, 6], target: [1, 2, 3, 4, 5, 6] } } },
+      { name: 'copy other values', setup: { memory: { source: [9, 8, 7, 6, 5, 4], target: [0, 0, 0, 0, 0, 0, 0] } }, expect: { memory: { source: [9, 8, 7, 6, 5, 4], target: [9, 8, 7, 6, 5, 4, 0] } } },
+      { name: 'zeros and 255', setup: { memory: { source: [0, 255, 0, 255, 0, 255] } }, expect: { memory: { target: [0, 255, 0, 255, 0, 255] } } },
+    ],
+  },
+  {
+    id: 'records',
+    title: 'Records',
+    module: 'Data structures',
+    intro: 'A record keeps values that belong together side by side.',
+    content: [
+      { type: 'text', text: 'A player might have health, ammo and score. Each is a field, and its offset is how far it is from the start.' },
+      { type: 'text', text: '1. Name each offset with `EQU`.\n2. Point HL at the record.\n3. Put the offset in DE.\n4. Add it with `ADD HL,DE`.\n5. Read or write `(HL)`.' },
+      {
+        type: 'code',
+        code: `HEALTH  EQU 0           ; offsets of each field
+AMMO    EQU 1
+SCORE   EQU 2
+        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD HL,player
+        LD DE,SCORE
+        ADD HL,DE       ; HL = address of the score field
+        LD A,(HL)
+        LD C,A
+        LD B,0
+        CALL 0x2D2B
+        CALL 0x2DE3     ; prints 20
+        HALT
+player: DB 100,5,20     ; health, ammo, score`,
+        prints: '20',
+      },
+    ],
+    task: ['Make `player` holding 100, 5 and 20.', 'Take 1 from the second field.', 'Add 10 to the third field.'],
+    starterCode: startWith('define the record player with DB after HALT'),
+    hints: hints(
+      ['Put the record after HALT: the label player, then DB with the three values in order (health, ammo, score).', 'Point HL at player, then step past the health byte to reach ammo, and past ammo to reach score.', 'Work on each field with a read, a change and a write back, e.g. DEC (HL) works directly on memory.'],
+      'Define the record, DEC (HL) on the ammo byte, ADD to the score byte.',
+      `        ORG 0x8000
+        LD HL,player
+        INC HL          ; HL -> ammo
+        DEC (HL)        ; ammo = ammo - 1
+        INC HL          ; HL -> score
+        LD A,(HL)
+        ADD A,10
+        LD (HL),A       ; score = score + 10
+        HALT
+player: DB 100,5,20     ; health, ammo, score`,
+    ),
+    tests: [
+      { name: 'typical player', expect: { memory: { player: [100, 4, 30] } } },
+      { name: 'last bullet', setup: { memory: { player: [50, 1, 0] } }, expect: { memory: { player: [50, 0, 10] } } },
+      { name: 'score reaches 255', setup: { memory: { player: [1, 9, 245] } }, expect: { memory: { player: [1, 8, 255] } } },
+    ],
+  },
+  {
+    id: 'index-registers',
+    title: 'Reading fields with IX',
+    module: 'Data structures',
+    intro: '`IX` is a pointer that can reach any field without moving.',
+    content: [
+      { type: 'text', text: '`(IX+2)` means the byte two places after the address in IX.' },
+      { type: 'text', text: '1. Point IX at the record with `LD IX,player`.\n2. Read a field with `LD A,(IX+SCORE)`.\n3. Change it.\n4. Store it with `LD (IX+SCORE),A`.' },
+      {
+        type: 'code',
+        code: `AMMO    EQU 1
+SCORE   EQU 2
+        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD IX,player
+        LD A,(IX+SCORE)
+        ADD A,5
+        LD (IX+SCORE),A ; score = 25
+        LD A,(IX+AMMO)
+        LD C,A
+        LD B,0
+        CALL 0x2D2B
+        CALL 0x2DE3     ; prints 5
+        HALT
+player: DB 100,5,20`,
+        prints: '5',
+      },
+      { type: 'tip', text: 'There is also `IY`. Leave it alone, because the Spectrum ROM uses it.' },
+      { type: 'tip', text: 'Most instructions that take `(HL)` also take `(IX+d)`, such as `ADD A,(IX+1)`.' },
+    ],
+    task: ['Make `point` holding 3, 4 and 0.', 'Set the third field to the sum of the first two.', 'Then double the second field.'],
+    starterCode: startWith('define the record point after HALT, then use IX on it'),
+    hints: hints(
+      ['Define point with DB after HALT, point IX at it with LD IX,point, then read x with LD A,(IX+0) and add y with ADD A,(IX+1).', 'Store the sum with LD (IX+2),A, then double y: read it, ADD A,A, write it back.'],
+      'Define the record, compute the total first, then double y.',
+      `        ORG 0x8000
+        LD IX,point
+        LD A,(IX+0)     ; x
+        ADD A,(IX+1)    ; + y
+        LD (IX+2),A     ; total
+        LD A,(IX+1)
+        ADD A,A         ; y * 2
+        LD (IX+1),A
+        HALT
+point:  DB 3,4,0        ; x, y, total`,
+    ),
+    tests: [
+      { name: '3, 4', expect: { memory: { point: [3, 8, 7] } } },
+      { name: '10, 20, stale total', setup: { memory: { point: [10, 20, 99] } }, expect: { memory: { point: [10, 40, 30] } } },
+      { name: 'zeros', setup: { memory: { point: [0, 0, 5] } }, expect: { memory: { point: [0, 0, 0] } } },
+    ],
+  },
+  {
+    id: 'ix-stepping',
+    title: 'A list of records',
+    module: 'Data structures',
+    intro: 'Records of the same shape can sit one after another.',
+    content: [
+      { type: 'text', text: 'Each record here is three bytes, so adding 3 to IX moves to the next one.' },
+      { type: 'text', text: '1. Point IX at the first record.\n2. Put the record size in DE.\n3. Use the fields with `(IX+offset)`.\n4. Move on with `ADD IX,DE`.' },
+      {
+        type: 'code',
+        code: `SIZE    EQU 3           ; bytes in one record
+SCORE   EQU 2           ; offset of the score field
+        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD IX,players
+        LD DE,SIZE
+        ADD IX,DE       ; IX now points at the second player
+        LD A,(IX+SCORE)
+        LD C,A
+        LD B,0
+        CALL 0x2D2B
+        CALL 0x2DE3     ; prints 40
+        HALT
+players: DB 100,5,20    ; health, ammo, score
+         DB 80,3,40`,
+        prints: '40',
+      },
+    ],
+    task: ['Make `players` with records (100, 2, 20), (80, 0, 40) and (60, 7, 0).', 'Set every second field to 10.', 'Add 5 to every third field.'],
+    starterCode: startWith('define the list players after HALT, then use IX on it'),
+    hints: hints(
+      ['Define players after HALT: nine DB values, three records of health, ammo and score.', 'Point IX at players, put the number of players in B and the record size in DE. Each pass changes the ammo and score fields with (IX+offset), then moves IX on to the next record.'],
+      'A loop of three passes: set the ammo, add to the score, then step IX on by three.',
+      `AMMO    EQU 1
+SCORE   EQU 2
+SIZE    EQU 3
+        ORG 0x8000
+        LD IX,players
+        LD B,3          ; three players
+        LD DE,SIZE      ; size of a record
+loop:   LD (IX+AMMO),10 ; refill the ammo
+        LD A,(IX+SCORE)
+        ADD A,5
+        LD (IX+SCORE),A ; score = score + 5
+        ADD IX,DE       ; on to the next player
+        DJNZ loop
+        HALT
+players: DB 100,2,20
+         DB 80,0,40
+         DB 60,7,0`,
+    ),
+    tests: [
+      { name: 'the given players', expect: { memory: { players: [100, 10, 25, 80, 10, 45, 60, 10, 5] } } },
+      { name: 'other values', setup: { memory: { players: [1, 1, 1, 2, 2, 2, 3, 3, 3, 0, 0, 0] } }, expect: { memory: { players: [1, 10, 6, 2, 10, 7, 3, 10, 8, 0, 0, 0] } } },
+    ],
+  },
+  {
+    id: 'lookup-tables',
+    title: 'Lookup tables',
+    module: 'Data structures',
+    intro: 'A lookup table stores answers that you pick by index.',
+    content: [
+      { type: 'text', text: 'It can be shorter than working each answer out. This table holds powers of 2.' },
+      { type: 'text', text: '1. Write the answers in order with `DB`.\n2. Point HL at the table.\n3. Put the index in E and 0 in D.\n4. Add them with `ADD HL,DE`.\n5. Read the answer with `LD A,(HL)`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,3          ; which entry
+        LD HL,pow
+        LD E,A
+        LD D,0
+        ADD HL,DE       ; HL = pow + 3
+        LD A,(HL)
+        LD C,A
+        LD B,0
+        CALL 0x2D2B
+        CALL 0x2DE3     ; prints 8
+        HALT
+pow:    DB 1,2,4,8,16`,
+        prints: '8',
+      },
+      { type: 'tip', text: 'An index past the end reads other bytes. Check the input if it could be too big.' },
+    ],
+    task: ['A holds a digit from 0 to 9.', 'Replace A with its square, using a table called `squares`.'],
+    starterCode: startWith('A contains a digit 0-9', 'define the table after HALT'),
+    hints: hints(
+      ['The table needs ten entries: 0, 1, 4, 9, 16, 25, 36, 49, 64, 81.', 'Use A as the index: copy it to E, clear D, and add the table address to it.'],
+      'Index the table with A and read the answer.',
+      `        ORG 0x8000
+        LD HL,squares
+        LD E,A
+        LD D,0
+        ADD HL,DE       ; point at the entry for A
+        LD A,(HL)
+        HALT
+squares: DB 0,1,4,9,16,25,36,49,64,81`,
+    ),
+    tests: [
+      { name: '0', setup: { registers: { A: 0 } }, expect: { registers: { A: 0 } } },
+      { name: '3', setup: { registers: { A: 3 } }, expect: { registers: { A: 9 } } },
+      { name: '7', setup: { registers: { A: 7 } }, expect: { registers: { A: 49 } } },
+      { name: '9', setup: { registers: { A: 9 } }, expect: { registers: { A: 81 } } },
+    ],
+  },
+  {
+    id: 'jump-tables',
+    title: 'Jump tables',
+    module: 'Data structures',
+    intro: 'A jump table lets a number choose which code runs.',
+    content: [
+      { type: 'text', text: 'It is a table of addresses, made with `DW`. `EX DE,HL` swaps those two pairs. `JP (HL)` jumps to the address held in HL.' },
+      { type: 'text', text: '1. Point HL at the table and put the choice in DE.\n2. Use `ADD HL,DE` twice, as each address is 2 bytes.\n3. Read the address into DE, low byte first.\n4. Swap it into HL with `EX DE,HL`.\n5. Jump with `JP (HL)`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the main screen channel
+        LD A,1          ; which case: 0, 1 or 2
+        LD HL,table
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        ADD HL,DE       ; HL = table + 2 * index
+        LD E,(HL)       ; low byte of the address
+        INC HL
+        LD D,(HL)       ; high byte
+        EX DE,HL        ; HL = the address
+        JP (HL)         ; jump to it
+table:  DW case0,case1,case2
+case0:  LD A,'0'
+        RST 0x10
+        HALT
+case1:  LD A,'1'
+        RST 0x10
+        HALT
+case2:  LD A,'2'
+        RST 0x10
+        HALT`,
+        prints: '1',
+      },
+      { type: 'tip', text: 'A choice past the end jumps to a random place. Check it first if it could be too big.' },
+    ],
+    task: ['A holds 0, 1 or 2.', 'Use a jump table to put 10, 20 or 30 in B.'],
+    starterCode: `        ORG 0x8000
+
+        ; A holds 0, 1 or 2
+
+        HALT
+`,
+    hints: hints(
+      ['Use the jump table from the example. Only the code at the three labels changes.', 'Each case loads B and then stops with HALT.'],
+      'The example, with each case loading B.',
+      `        ORG 0x8000
+        LD HL,table
+        LD E,A
+        LD D,0
+        ADD HL,DE
+        ADD HL,DE       ; two bytes for each entry
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        EX DE,HL
+        JP (HL)
+table:  DW case0,case1,case2
+case0:  LD B,10
+        HALT
+case1:  LD B,20
+        HALT
+case2:  LD B,30
+        HALT`,
+    ),
+    tests: [
+      {"name": "case 0", "setup": {"registers": {"A": 0}}, "expect": {"registers": {"B": 10}}},
+      {"name": "case 1", "setup": {"registers": {"A": 1}}, "expect": {"registers": {"B": 20}}},
+      {"name": "case 2", "setup": {"registers": {"A": 2}}, "expect": {"registers": {"B": 30}}},
+    ],
+  },
+  {
+    id: 'linked-queue',
+    title: 'Linked lists',
+    module: 'Data structures',
+    intro: 'In a linked list, each item says where the next one is.',
+    content: [
+      { type: 'text', text: 'Each item is a word holding the next address, then a value. An address of 0 ends the list. `LD A,H` then `OR L` tests whether HL is 0.' },
+      { type: 'text', text: '1. Load the first address with `LD HL,(head)`.\n2. Stop if it is 0.\n3. Read the next address into DE.\n4. Use the value that follows.\n5. Move on with `EX DE,HL` and jump back.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,(head)
+next:   LD A,H
+        OR L            ; is the address 0?
+        JR Z,done
+        LD E,(HL)
+        INC HL
+        LD D,(HL)       ; DE = the next item
+        INC HL
+        LD A,(HL)       ; this item's value
+        ADD A,'0'
+        RST 0x10        ; prints 7, then 8
+        EX DE,HL        ; move on
+        JR next
+done:   HALT
+head:   DW first
+first:  DW second
+        DB 7
+second: DW 0            ; the last item
+        DB 8`,
+        prints: '78',
+      },
+    ],
+    task: ['Add up the values in the list.', 'Leave the total in B.'],
+    starterCode: `        ORG 0x8000
+
+        ; add up the values into B
+
+        HALT
+
+head:   DW first
+first:  DW second
+num_a:  DB 7
+second: DW third
+num_b:  DB 8
+third:  DW 0
+num_c:  DB 9
+`,
+    hints: hints(
+      ['Use the loop from the example. Only what you do with each value changes.', 'Set B to 0 first. For each value, copy B to A, add (HL), and copy the answer back.'],
+      'Walk the list and keep the total in B.',
+      `        ORG 0x8000
+        LD B,0
+        LD HL,(head)
+next:   LD A,H
+        OR L
+        JR Z,done
+        LD E,(HL)
+        INC HL
+        LD D,(HL)       ; DE = the next item
+        INC HL
+        LD A,B
+        ADD A,(HL)      ; add this value
+        LD B,A
+        EX DE,HL
+        JR next
+done:   HALT
+head:   DW first
+first:  DW second
+num_a:  DB 7
+second: DW third
+num_b:  DB 8
+third:  DW 0
+num_c:  DB 9`,
+    ),
+    tests: [
+      { name: '7 + 8 + 9', expect: { registers: { B: 24 } } },
+      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3] } }, expect: { registers: { B: 6 } } },
+    ],
+  },
+]

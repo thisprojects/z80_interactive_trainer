@@ -358,7 +358,7 @@ test.describe('saving', () => {
     for (const width of [800, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       await openLessons(page)
-      for (const id of ['registers-and-ld', 'sum-32', 'linked-queue']) {
+      for (const id of ['registers-and-ld', 'loop-counter', 'linked-queue']) {
         await choose(page, id)
         expect(await faults(), `${id} at ${width}`).toEqual([0, 0, 0])
       }

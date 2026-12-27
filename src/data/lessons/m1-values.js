@@ -4,13 +4,11 @@ export default [
   {
     id: 'registers-and-ld',
     title: 'Registers and LD',
-    module: 'Values and registers',
-    intro: 'Registers hold the numbers a program works with. `LD` ("load") puts a value into one.',
+    module: 'Values and variables',
+    intro: 'A register is a small box inside the processor that holds a number. `LD` puts a number in one.',
     content: [
-      { type: 'text', text: 'In a high-level language you make a variable and give it a value. The Z80 does the same job with a few tiny, very fast storage boxes called registers, each with a fixed name. The 8-bit ones are `A B C D E H L`, and each holds a whole number from 0 to 255.' },
-      { type: 'compare', high: 'b = 7', z80: 'LD B,7' },
-      { type: 'text', text: 'To put a value in a register:\n1. Write `LD`.\n2. Name the register that receives the value, such as `B`.\n3. Add a comma, then the value, such as `7`.\n4. End the program with `HALT`.' },
-      { type: 'text', text: '`LD` means "load". Read `LD B,7` as "B becomes 7".' },
+      { type: 'text', text: 'The registers you will use are `A B C D E H L`. Each holds a whole number from 0 to 255, because it is made of 8 bits.' },
+      { type: 'text', text: '1. Write `LD`, which means "load".\n2. Name the register, such as `B`.\n3. Add a comma and the number, such as `LD B,7`.\n4. End the program with `HALT`.' },
       {
         type: 'code',
         code: `        ORG 0x8000      ; where the program is placed in memory
@@ -19,10 +17,9 @@ export default [
         HALT            ; stop the processor`,
         caption: 'Anything after a `;` is a comment for humans. Every program starts with `ORG 0x8000` ("origin", where the program sits in memory) and ends with `HALT` (stop the processor).',
       },
-      { type: 'tip', text: 'The processor runs one instruction after another from the top. Without `HALT` it would carry on into whatever happens to be next in memory.' },
-      { type: 'tip', text: 'Programs in this trainer finish with `HALT`. On a real Spectrum you would finish with `RET` ("return") instead, to get back to BASIC. The trainer accepts that too, and you will meet `RET` with subroutines.' },
+      { type: 'tip', text: 'Every program starts with `ORG 0x8000`, which says where it goes in memory. `HALT` stops the processor. Anything after `;` is a comment.' },
     ],
-    task: ['Make register A hold 42 and register D hold 9 when the program ends.'],
+    task: ['Make register A hold 42.', 'Make register D hold 9.'],
     starterCode: START,
     hints: hints(
       ['Each register needs its own LD instruction: LD destination,value.', 'The order of the two instructions does not matter.'],
@@ -37,12 +34,11 @@ export default [
   {
     id: 'copying-registers',
     title: 'Copying between registers',
-    module: 'Values and registers',
-    intro: '`LD` can also copy one register into another, which is how you move values around.',
+    module: 'Values and variables',
+    intro: '`LD` can also copy one register into another.',
     content: [
-      { type: 'text', text: 'A second register can go where the number would.' },
-      { type: 'text', text: 'To copy one register into another:\n1. Write `LD`.\n2. Name the register that receives the copy, then a comma.\n3. Name the register to copy from, as in `LD C,B`.' },
-      { type: 'compare', high: 'c = b', z80: 'LD C,B' },
+      { type: 'text', text: 'You copy a value when you need it in a second place.' },
+      { type: 'text', text: '1. Load the first register with a number.\n2. Write `LD` and the register that receives the copy.\n3. Add a comma and the register to copy from, as in `LD C,B`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -51,10 +47,10 @@ export default [
         LD C,B          ; C = B, so C = 10
         HALT            ; A, B and C all hold 10`,
       },
-      { type: 'tip', text: 'It is a copy, not a move: after `LD B,A`, register A still holds its value.' },
-      { type: 'tip', text: 'A register you have not loaded holds whatever was left in it, which may not be 0. The tests start with leftover values in the registers and in unused memory, so set everything your program relies on.' },
+      { type: 'tip', text: 'It is a copy, not a move. The register you copy from keeps its value.' },
+      { type: 'tip', text: 'The tests start with leftover values in the registers. Set every register your program relies on.' },
     ],
-    task: ['Register B already holds a number. Copy it into both C and D.', 'B must still hold its original value at the end.'],
+    task: ['Register B already holds a number.', 'Copy it into C and into D.'],
     starterCode: startWith('B already contains a value'),
     hints: hints(
       ['You need two copies, so two LD instructions.', 'Copy from B each time. B is never changed by being copied.'],
@@ -70,51 +66,13 @@ export default [
     ],
   },
   {
-    id: 'bits-and-bytes',
-    title: 'Bits and bytes: why 0 to 255?',
-    module: 'Values and registers',
-    intro: 'Registers hold whole numbers from 0 to 255. This lesson shows where that limit comes from.',
-    content: [
-      { type: 'text', text: 'Computers use binary, which has only the digits 0 and 1. One binary digit is a bit. A group of 8 bits is a byte, and each 8-bit register holds one byte.' },
-      { type: 'text', text: 'Each bit in a byte is worth a different amount, doubling as you move left. A number is the total of the bits that are 1.' },
-      {
-        type: 'table',
-        head: ['Bit', '7', '6', '5', '4', '3', '2', '1', '0'],
-        rows: [['Worth', '128', '64', '32', '16', '8', '4', '2', '1'], ['Example', '0', '0', '0', '0', '0', '1', '0', '1']],
-      },
-      { type: 'text', text: 'For `00000101`, only 4 and 1 are on, so the byte means 4 + 1 = 5.\nAll bits off gives 0. All bits on gives 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255.' },
-      { type: 'text', text: '8 bits make 256 patterns, written `2^8` ("2 to the power of 8"). One pattern is 0, so the numbers run from 0 to 255.' },
-      { type: 'text', text: 'To work out the value of a byte:\n1. Write its bits under the values 128 to 1.\n2. Keep the values that sit above a 1.\n3. Add them together.\n4. To load it, put `%` in front, as in `LD A,%00000101`.' },
-      {
-        type: 'code',
-        code: `        ORG 0x8000
-        LD A,%00000101  ; bits worth 4 and 1 are on: 5
-        LD B,%11111111  ; every bit on: 255
-        LD C,%00000000  ; every bit off: 0
-        HALT`,
-      },
-      { type: 'tip', text: 'One register is 8 bits wide, so it cannot hold more than 255. Pairs of registers hold bigger numbers, as you will see later.' },
-    ],
-    task: ['Put the largest number a byte can hold in register A.', 'Put the smallest number a byte can hold in register B.', 'Put the decimal equivalent of the byte 00010000 in register C.'],
-    starterCode: START,
-    hints: hints(
-      ['The largest byte has every bit on, and the smallest has every bit off.', 'For C, only one bit is on in 00010000. Use the table to see what that bit is worth.'],
-      'A is 255, B is 0 and C is 16.',
-      `        ORG 0x8000
-        LD A,255        ; every bit on
-        LD B,0          ; every bit off
-        LD C,%00010000  ; only the bit worth 16 is on
-        HALT`,
-    ),
-    tests: [{ name: 'A = 255, B = 0, C = 16', expect: { registers: { A: 255, B: 0, C: 16 } } }],
-  },
-  {
     id: 'number-forms',
     title: 'Ways to write a number',
-    module: 'Values and registers',
-    intro: 'The same value can be written in decimal, hexadecimal, binary or as a character. They all mean the same thing to the processor.',
+    module: 'Values and variables',
+    intro: 'You can write the same number in four ways.',
     content: [
-      { type: 'text', text: 'You can write a number whichever way is clearest. The assembler turns all of these into the same byte.' },
+      { type: 'text', text: 'Pick the form that is clearest to read. The processor stores the same byte each time. Each row of this table means 65.' },
+      { type: 'text', text: '1. Write digits alone for decimal: `65`.\n2. Start with `0x` for hexadecimal: `0x41`.\n3. Start with `%` for binary: `%01000001`.\n4. Use single quotes for a character: `\'A\'`.' },
       {
         type: 'table',
         head: ['Form', 'How to mark it', 'Example: 65'],
@@ -125,8 +83,6 @@ export default [
           ['Character', 'one character in single quotes', "'A'"],
         ],
       },
-      { type: 'text', text: 'Without a mark, `41` means decimal 41, not hex.\nThis course mostly uses `0x` for hex and `%` for binary.' },
-      { type: 'text', text: 'To write a number in an instruction:\n1. Choose the form that shows your meaning best.\n2. Add its mark: `0x` for hex, `%` for binary, quotes for a character.\n3. Use it in `LD` as usual, such as `LD B,0x41`.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -136,10 +92,8 @@ export default [
         LD D,'A'        ; the character code for A
         HALT            ; all four hold 65`,
       },
-      { type: 'text', text: 'Hexadecimal is popular because one byte is always exactly two hex digits (`0x00` to `0xFF`). Binary shows the individual bits, which matters when you work with flags.' },
-      { type: 'tip', text: 'A character is just a number: computers store the letter A as 65. That is why text and numbers mix freely in assembly.' },
     ],
-    task: ['Put the hexadecimal number 7F in register A.', 'Put the binary number 10101010 in register B.', 'Put the character code for the letter Q in register C. Its ASCII code is 81 (0x51), so you can write the number or the character.'],
+    task: ['Put the hexadecimal number 7F in register A.', 'Put the binary number 10101010 in register B.', 'Put the character Q in register C.'],
     starterCode: START,
     hints: hints(
       ['A hexadecimal number starts with 0x (or $), a binary number with %, and a character goes in quotes.', 'You can write the number directly in the LD instruction in whichever form you like.'],
@@ -151,5 +105,143 @@ export default [
         HALT`,
     ),
     tests: [{ name: 'A = 0x7F, B = %10101010, C = "Q"', expect: { registers: { A: 0x7f, B: 0xaa, C: 0x51 } } }],
+  },
+  {
+    id: 'memory',
+    title: 'Variables in memory',
+    module: 'Values and variables',
+    intro: 'A variable is a named byte in memory.',
+    content: [
+      { type: 'text', text: 'There are only a few registers, so most values live in memory. A label is a name for a place. `DB` ("define byte") makes a byte with a starting value. Brackets mean "the byte at this place".' },
+      { type: 'text', text: '1. Make the variable after `HALT`, such as `score: DB 10`.\n2. Read it with `LD A,(score)`.\n3. Put a new value in A.\n4. Store it with `LD (score),A`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,(score)    ; A = 10
+        LD (copy),A     ; copy now holds 10
+        LD A,25
+        LD (score),A    ; score now holds 25
+        HALT
+score:  DB 10
+copy:   DB 0`,
+      },
+      { type: 'tip', text: 'Put variables after `HALT`, so the processor never runs them as instructions. A byte in memory can only be read or written through A, or a pointer as you will see later.' },
+    ],
+    task: ['Make two variables after `HALT`: `lives` holding 3 and `saved` holding 0.', 'Copy `lives` into `saved`.', 'Then store 5 in `lives`.'],
+    starterCode: startWith('make lives and saved with DB after HALT'),
+    hints: hints(
+      ['Each variable is a label, then DB, then the starting value.', 'Read lives into A and store it in saved. Then load 5 into A and store it in lives.'],
+      'Copy first, then change lives.',
+      `        ORG 0x8000
+        LD A,(lives)
+        LD (saved),A    ; keep the old value
+        LD A,5
+        LD (lives),A    ; the new value
+        HALT
+lives:  DB 3
+saved:  DB 0`,
+    ),
+    tests: [
+      { name: 'lives 3', expect: { memory: { lives: [5], saved: [3] } } },
+      { name: 'lives 9', setup: { memory: { lives: [9] } }, expect: { memory: { lives: [5], saved: [9] } } },
+    ],
+  },
+  {
+    id: 'constants',
+    title: 'Named constants',
+    module: 'Values and variables',
+    intro: 'A constant is a name for a number that never changes.',
+    content: [
+      { type: 'text', text: 'A name such as `LIVES` tells the reader what a number means. The assembler swaps the name for the number before the program runs.' },
+      { type: 'text', text: '1. Write the name, then `EQU`, then the number.\n2. Use the name wherever you would write the number.\n3. To change the value, edit the `EQU` line only.' },
+      {
+        type: 'code',
+        code: `LIVES   EQU 3
+        ORG 0x8000
+        LD A,LIVES      ; A = 3
+        LD B,LIVES+1    ; B = 4
+        HALT`,
+      },
+      { type: 'tip', text: 'The assembler works out `+` and `*` on constants. It cannot do this with registers, because they only have values when the program runs.' },
+    ],
+    task: ['Make a constant `PRICE` equal to 25 and a constant `TAX` equal to 3.', 'Load A with `PRICE+TAX`.', 'Load B with `PRICE*2`.'],
+    starterCode: '        ORG 0x8000\n\n        ; define PRICE and TAX here, then use them\n\n        HALT\n',
+    hints: hints(
+      ['Write each constant as name EQU value, usually before the ORG line or just after it.', 'In LD you can write an expression such as PRICE*2.'],
+      'Two constants and two loads that use them.',
+      `PRICE   EQU 25
+TAX     EQU 3
+        ORG 0x8000
+        LD A,PRICE+TAX
+        LD B,PRICE*2
+        HALT`,
+    ),
+    tests: [{ name: 'A = 28, B = 50', expect: { registers: { A: 28, B: 50 } } }],
+  },
+  {
+    id: 'sixteen-bit',
+    title: 'Register pairs',
+    module: 'Values and variables',
+    intro: 'Two registers joined together hold a number up to 65535.',
+    content: [
+      { type: 'text', text: 'One register stops at 255. The pairs are `BC`, `DE` and `HL`. The first letter of each holds the high byte, worth 256 for each 1.' },
+      { type: 'text', text: '1. Load a whole pair with `LD HL,1000`.\n2. Read one half by naming it, such as `H` or `L`.\n3. Copy a pair one half at a time: `LD B,H` then `LD C,L`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD HL,1000      ; H = 3, L = 232, as 3 x 256 + 232 = 1000
+        LD B,H
+        LD C,L          ; BC = 1000
+        HALT`,
+      },
+      { type: 'tip', text: 'Changing B also changes BC, because they are the same storage.' },
+    ],
+    task: ['Load HL with 5000.', 'Copy HL into DE, one half at a time.'],
+    starterCode: START,
+    hints: hints(
+      ['Load the pair HL in one instruction.', 'D is the high half of DE and E is the low half.'],
+      'Load, then copy each half.',
+      `        ORG 0x8000
+        LD HL,5000
+        LD D,H          ; high half
+        LD E,L          ; low half
+        HALT`,
+    ),
+    tests: [{ name: 'HL and DE hold 5000', expect: { registers: { HL: 5000, DE: 5000 } } }],
+  },
+  {
+    id: 'words',
+    title: '16-bit variables',
+    module: 'Values and variables',
+    intro: 'A word is a variable made of two bytes, for numbers up to 65535.',
+    content: [
+      { type: 'text', text: '`DW` ("define word") makes a word. You move it to and from a register pair in one instruction. In memory the low byte comes first.' },
+      { type: 'text', text: '1. Make the word after `HALT`, such as `score: DW 1000`.\n2. Read it with `LD HL,(score)`.\n3. Store a pair with `LD (best),HL`.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD HL,(score)   ; HL = 1000
+        LD (best),HL    ; best now holds 1000
+        HALT
+score:  DW 1000
+best:   DW 0`,
+      },
+    ],
+    task: ['Make two words after `HALT`: `count` holding 300 and `total` holding 0.', 'Copy `count` into `total`.'],
+    starterCode: startWith('make count and total with DW after HALT'),
+    hints: hints(
+      ['Each word is a label, then DW, then the starting value.', 'Use HL to carry the value from count to total.'],
+      'Read one word, write the other.',
+      `        ORG 0x8000
+        LD HL,(count)
+        LD (total),HL
+        HALT
+count:  DW 300
+total:  DW 0`,
+    ),
+    tests: [
+      { name: '300', expect: { memory: { count: [44, 1], total: [44, 1] } } },
+      { name: '0x1234', setup: { memory: { count: [0x34, 0x12] } }, expect: { memory: { total: [0x34, 0x12] } } },
+    ],
   },
 ]
