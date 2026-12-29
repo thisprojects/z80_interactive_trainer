@@ -184,17 +184,32 @@ TAX     EQU 3
     module: 'Values and variables',
     intro: 'Two registers joined together hold a number up to 65535.',
     content: [
-      { type: 'text', text: 'One register stops at 255. The pairs are `BC`, `DE` and `HL`. The first letter of each holds the high byte, worth 256 for each 1.' },
-      { type: 'text', text: '1. Load a whole pair with `LD HL,1000`.\n2. Read one half by naming it, such as `H` or `L`.\n3. Copy a pair one half at a time: `LD B,H` then `LD C,L`.' },
+      { type: 'text', text: 'One register is one byte, so it stops at 255. A register pair uses two registers for one bigger number. The pairs are `BC`, `DE` and `HL`.' },
+      { type: 'text', text: 'The number is split into two bytes. The high byte counts the whole lots of 256. The low byte holds what is left over. The first letter of a pair holds the high byte and the second holds the low byte. In HL, think H for high and L for low.' },
+      { type: 'text', text: 'To split `1000` into its two bytes:\n1. Count the whole lots of 256 that fit in it. There are 3, which make `768`.\n2. Take these away: `1000 - 768` leaves `232`.\n3. The high byte 3 goes in H and the low byte `232` goes in L.' },
+      {
+        type: 'table',
+        head: ['Number in HL', 'H (high byte)', 'L (low byte)', 'H x 256 + L'],
+        rows: [
+          ['`200`', '`0`', '`200`', '`0 + 200`'],
+          ['`255`', '`0`', '`255`', '`0 + 255`'],
+          ['`256`', '`1`', '`0`', '`256 + 0`'],
+          ['`1000`', '`3`', '`232`', '`768 + 232`'],
+          ['`65535`', '`255`', '`255`', '`65280 + 255`'],
+        ],
+      },
+      { type: 'text', text: '`LD HL,1000` does this split for you. You can then read H or L on its own. No single instruction copies one pair to another, so you copy each half.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD HL,1000      ; H = 3, L = 232, as 3 x 256 + 232 = 1000
-        LD B,H
-        LD C,L          ; BC = 1000
+        LD HL,1000      ; H = 3 and L = 232
+        LD B,H          ; copy the high byte: B = 3
+        LD C,L          ; copy the low byte: C = 232, so BC = 1000
+        LD D,3          ; high byte of DE
+        LD E,232        ; low byte of DE, so DE = 1000
         HALT`,
       },
-      { type: 'tip', text: 'Changing B also changes BC, because they are the same storage.' },
+      { type: 'tip', text: 'H and L are the two halves of HL, not copies of it. Changing either one changes HL. BC and DE work the same way.' },
     ],
     task: ['Load HL with 5000.', 'Copy HL into DE, one half at a time.'],
     starterCode: START,

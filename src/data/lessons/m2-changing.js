@@ -148,23 +148,108 @@ export default [
   },
   {
     id: 'masks',
-    title: 'Changing bits with masks',
+    title: 'Keeping bits with a mask',
     module: 'Changing values',
-    intro: '`AND`, `OR` and `XOR` change chosen bits of A.',
+    intro: '`AND` is an instruction that compares the bits in two binary numbers, A and a mask. It keeps only the bits you want.',
     content: [
-      { type: 'text', text: 'A mask is a number whose 1 bits pick out the bits you want to change.' },
-      { type: 'text', text: '1. Put the byte in A.\n2. Keep only the picked bits with `AND`.\n3. Turn the picked bits on with `OR`.\n4. Flip the picked bits with `XOR`.\n5. Flip every bit with `CPL`.' },
+      { type: 'text', text: 'A byte is 8 bits, and each bit is 0 or 1. They are numbered 7 on the left down to 0 on the right. A bit that is 1 is called on, and a bit that is 0 is called off.' },
+      {
+        type: 'table',
+        head: ['Bit', '7', '6', '5', '4', '3', '2', '1', '0'],
+        rows: [
+          ['Worth', '`128`', '`64`', '`32`', '`16`', '`8`', '`4`', '`2`', '`1`'],
+          ['Byte', '`1`', '`1`', '`0`', '`0`', '`1`', '`0`', '`1`', '`0`'],
+        ],
+      },
+      { type: 'text', text: 'The byte in the table is `%11001010`. Add up what the on bits are worth: `128 + 64 + 8 + 2 = 202`.' },
+      { type: 'text', text: 'Sometimes you want only some of the bits. For that you use a mask: a second number that says which bits to keep. A 1 in the mask means keep, and a 0 means switch off.' },
+      { type: 'text', text: 'The `AND` instruction lines up A and the mask, one bit above the other. A result bit is 1 only if both bits are 1. The answer goes back into A.' },
+      {
+        type: 'table',
+        head: ['Row', 'Bits 7 to 0', 'Decimal'],
+        rows: [
+          ['A', '`1 1 0 0 1 0 1 0`', '`202`'],
+          ['Mask', '`0 0 0 0 1 1 1 1`', '`15`'],
+          ['New A', '`0 0 0 0 1 0 1 0`', '`10`'],
+        ],
+      },
+      { type: 'text', text: 'Bits 7 to 4 are now off, because the mask has 0 there. Bits 3 to 0 are unchanged. These two halves are called the high four bits and the low four bits.' },
+      { type: 'text', text: 'To use a mask:\n1. Put the byte in A.\n2. Write the mask in binary, with a 1 under each bit you want to keep.\n3. Run `AND` with the mask.' },
       {
         type: 'code',
         code: `        ORG 0x8000
-        LD A,%11001010
-        AND %00001111   ; keep the low 4 bits:  00001010
-        OR  %10000000   ; switch bit 7 on:      10001010
-        XOR %00000010   ; toggle bit 1:         10001000
-        CPL             ; flip everything:      01110111
+        LD A,%11001010  ; the byte to change
+        AND %00001111   ; A = %00001010
         HALT`,
+        caption: 'The same sum as the table above.',
       },
-      { type: 'tip', text: '`XOR A` sets A to 0. You will often see it used that way.' },
+    ],
+    task: ['Register A holds a byte.', 'Keep its high four bits (bits 7 to 4) and switch off the rest.'],
+    starterCode: '        ORG 0x8000\n\n        ; A contains a byte\n\n        HALT\n',
+    hints: hints(
+      ['Write a mask with a 1 under each bit you want to keep.', 'The mask has four ones on the left and four zeros on the right.'],
+      'One AND with the right mask.',
+      `        ORG 0x8000
+        AND %11110000   ; keep bits 7 to 4
+        HALT`,
+    ),
+    tests: [
+      { name: 'A = 0xA5', setup: { registers: { A: 0xa5 } }, expect: { registers: { A: 0xa0 } } },
+      { name: 'A = 0xFF', setup: { registers: { A: 0xff } }, expect: { registers: { A: 0xf0 } } },
+      { name: 'A = 0x0F', setup: { registers: { A: 0x0f } }, expect: { registers: { A: 0 } } },
+    ],
+  },
+  {
+    id: 'setting-flipping-bits',
+    title: 'Setting and flipping bits',
+    module: 'Changing values',
+    intro: '`OR` switches chosen bits on. `XOR` and `CPL` flip bits.',
+    content: [
+      { type: 'text', text: '`AND` can only switch bits off. To flip a bit means to turn 0 into 1, or 1 into 0.' },
+      { type: 'text', text: '`OR` and `XOR` leave a bit alone where the mask has 0. They differ when the mask has 1 and the bit is already on.' },
+      { type: 'text', text: '`OR` switches bits on. A result bit is 1 if either bit is 1, or both.' },
+      {
+        type: 'table',
+        head: ['Row', 'Bits 7 to 0', 'Decimal'],
+        rows: [
+          ['A', '`0 0 0 0 1 0 1 0`', '`10`'],
+          ['`OR` mask', '`1 0 0 0 0 0 1 0`', '`130`'],
+          ['New A', '`1 0 0 0 1 0 1 0`', '`138`'],
+        ],
+      },
+      { type: 'text', text: '`XOR` flips bits. A result bit is 1 only if the two bits are different.' },
+      {
+        type: 'table',
+        head: ['Row', 'Bits 7 to 0', 'Decimal'],
+        rows: [
+          ['A', '`0 0 0 0 1 0 1 0`', '`10`'],
+          ['`XOR` mask', '`1 0 0 0 0 0 1 0`', '`130`'],
+          ['New A', '`1 0 0 0 1 0 0 0`', '`136`'],
+        ],
+      },
+      { type: 'text', text: 'Both tables start the same. Bit 7 was off, so both turn it on. Bit 1 was on, so `OR` keeps it on and `XOR` turns it off.' },
+      { type: 'text', text: '`CPL` flips all 8 bits of A, so it needs no mask.' },
+      {
+        type: 'table',
+        head: ['Row', 'Bits 7 to 0', 'Decimal'],
+        rows: [
+          ['A', '`1 0 0 0 1 0 0 0`', '`136`'],
+          ['New A', '`0 1 1 1 0 1 1 1`', '`119`'],
+        ],
+      },
+      { type: 'text', text: 'To change bits:\n1. Put the byte in A.\n2. Write a mask with a 1 under each bit to change.\n3. Use `OR` to switch those bits on, or `XOR` to flip them.\n4. Use `CPL` to flip every bit.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,%00001010
+        OR  %10000010   ; A = %10001010
+        LD A,%00001010  ; start again
+        XOR %10000010   ; A = %10001000
+        CPL             ; A = %01110111
+        HALT`,
+        caption: 'The same steps as the three tables above.',
+      },
+      { type: 'tip', text: '`XOR A` uses A as its own mask. Every 1 in A meets a 1 and flips to 0, so A becomes 0. You will often see it used that way.' },
     ],
     task: ['Keep only the low four bits of A.', 'Then turn bit 7 on.', 'Then flip every bit.'],
     starterCode: startWith('A contains a byte'),
