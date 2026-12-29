@@ -7,7 +7,7 @@ export default [
     module: 'Subroutines',
     intro: 'A subroutine is a named block of code you can run again and again.',
     content: [
-      { type: 'text', text: 'It saves you writing the same lines twice. `RET` goes back to the line after the `CALL`.' },
+      { type: 'text', text: 'It saves you writing the same lines twice. `RET` ("return") goes back to the line after the `CALL`.' },
       { type: 'text', text: '1. Write the block after `HALT`, under a label.\n2. End the block with `RET`.\n3. Run it with `CALL` and the label.' },
       {
         type: 'code',
@@ -108,7 +108,7 @@ average:
     id: 'stack',
     title: 'The stack',
     module: 'Subroutines',
-    intro: '`PUSH` saves a register pair and `POP` gets it back.',
+    intro: '`PUSH` ("push") saves a register pair and `POP` ("pop") gets it back.',
     content: [
       { type: 'text', text: 'The stack is a pile of 16-bit values in memory. The last value pushed is the first one popped.' },
       { type: 'text', text: '1. Save a pair with `PUSH BC`.\n2. Use BC for something else.\n3. Get the value back with `POP BC`.' },

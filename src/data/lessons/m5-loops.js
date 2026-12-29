@@ -58,7 +58,7 @@ loop:   LD A,'='
     id: 'djnz',
     title: 'DJNZ loops',
     module: 'Loops',
-    intro: '`DJNZ` counts and jumps back in one instruction.',
+    intro: '`DJNZ` ("decrement and jump if not zero") counts and jumps back in one instruction.',
     content: [
       { type: 'text', text: 'It takes 1 from B, then jumps to the label if B is not 0.' },
       { type: 'text', text: '1. Put the number of repeats in B.\n2. Label the first line to repeat.\n3. Do the work without changing B.\n4. End with `DJNZ loop`.' },

@@ -5,7 +5,7 @@ export default [
     id: 'adding',
     title: 'Adding numbers',
     module: 'Changing values',
-    intro: '`ADD` adds a number or a register to A.',
+    intro: '`ADD` ("add") adds a number or a register to A.',
     content: [
       { type: 'text', text: 'Most sums happen in register A. The answer replaces the old value of A.' },
       { type: 'text', text: '1. Put the first number in A with `LD`.\n2. Add the second with `ADD A,B` or `ADD A,8`.\n3. Read the answer from A.' },
@@ -39,7 +39,7 @@ export default [
     id: 'subtracting',
     title: 'Subtracting numbers',
     module: 'Changing values',
-    intro: '`SUB` takes a number or a register away from A.',
+    intro: '`SUB` ("subtract") takes a number or a register away from A.',
     content: [
       { type: 'text', text: 'Like adding, this happens in register A. You write only the value to take away.' },
       { type: 'text', text: '1. Put the starting number in A with `LD`.\n2. Take away with `SUB B` or `SUB 2`.\n3. Read the answer from A.' },
@@ -74,7 +74,7 @@ export default [
     id: 'inc-dec',
     title: 'Adding and taking away one',
     module: 'Changing values',
-    intro: '`INC` adds one and `DEC` takes one away.',
+    intro: '`INC` ("increment") adds one and `DEC` ("decrement") takes one away.',
     content: [
       { type: 'text', text: 'Counting by one is very common. These work on any register, not only A.' },
       { type: 'text', text: '1. Choose the register.\n2. Use `INC B` to add 1.\n3. Use `DEC B` to take away 1.' },
@@ -113,7 +113,7 @@ export default [
     intro: 'Shifting the bits of a register doubles or halves it.',
     content: [
       { type: 'text', text: 'The Z80 has no multiply or divide instruction. In binary, moving every bit one place left doubles a number.' },
-      { type: 'text', text: '1. Put the number in a register.\n2. Double it with `SLA A`.\n3. Halve it with `SRL A`, which drops any remainder.\n4. Repeat to double or halve again.' },
+      { type: 'text', text: '1. Put the number in a register.\n2. Double it with `SLA A` ("shift left arithmetic").\n3. Halve it with `SRL A` ("shift right logical"), which drops any remainder.\n4. Repeat to double or halve again.' },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -150,7 +150,7 @@ export default [
     id: 'masks',
     title: 'Keeping bits with a mask',
     module: 'Changing values',
-    intro: '`AND` is an instruction that compares the bits in two binary numbers, A and a mask. It keeps only the bits you want.',
+    intro: '`AND` ("logical AND") is an instruction that compares the bits in two binary numbers, A and a mask. It keeps only the bits you want.',
     content: [
       { type: 'text', text: 'A byte is 8 bits, and each bit is 0 or 1. They are numbered 7 on the left down to 0 on the right. A bit that is 1 is called on, and a bit that is 0 is called off.' },
       {
@@ -203,7 +203,7 @@ export default [
     id: 'setting-flipping-bits',
     title: 'Setting and flipping bits',
     module: 'Changing values',
-    intro: '`OR` switches chosen bits on. `XOR` and `CPL` flip bits.',
+    intro: '`OR` ("logical OR") switches chosen bits on. `XOR` ("exclusive OR") and `CPL` ("complement") flip bits.',
     content: [
       { type: 'text', text: '`AND` can only switch bits off. To flip a bit means to turn 0 into 1, or 1 into 0.' },
       { type: 'text', text: '`OR` and `XOR` leave a bit alone where the mask has 0. They differ when the mask has 1 and the bit is already on.' },
@@ -251,7 +251,7 @@ export default [
       },
       { type: 'tip', text: '`XOR A` uses A as its own mask. Every 1 in A meets a 1 and flips to 0, so A becomes 0. You will often see it used that way.' },
     ],
-    task: ['Keep only the low four bits of A.', 'Then turn bit 7 on.', 'Then flip every bit.'],
+    task: ['Use `AND` to keep the low four bits of A.', 'Then turn bit 7 on.', 'Then flip every bit.'],
     starterCode: startWith('A contains a byte'),
     hints: hints(
       ['A mask of %00001111 with AND keeps the low four bits.', 'OR with %10000000 switches bit 7 on. CPL flips all the bits.'],

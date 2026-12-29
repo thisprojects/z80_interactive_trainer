@@ -7,7 +7,7 @@ export default [
     module: 'Seeing results',
     intro: 'The Spectrum ROM can print a character for you.',
     content: [
-      { type: 'text', text: 'The ROM is the program built into the machine. `CALL` runs a part of it and then comes back. `RST 0x10` is a short call that prints the character in A.' },
+      { type: 'text', text: 'The ROM is the program built into the machine. `CALL` ("call") runs a part of it and then comes back. `RST 0x10` ("restart") is a short call that prints the character in A.' },
       { type: 'text', text: '1. Open the screen once with `LD A,2` and `CALL 0x1601`.\n2. Put a character in A, such as `LD A,\'H\'`.\n3. Print it with `RST 0x10`.\n4. For a new line, load A with 13 and use `RST 0x10`.' },
       {
         type: 'code',

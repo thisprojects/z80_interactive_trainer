@@ -30,6 +30,7 @@ Readability comes first: a beginner reading a lesson once, top to bottom, must u
 - Every lesson breaks its method down step by step, as a numbered list with one step to a line. Name the instruction used in each step, and keep the wording plain.
 - Order: what it is for, how it works, a worked example, then any traps (as tips).
 - Explain every term, instruction, flag and ROM address before using it. If something is explained later, say so in words ("in the control flow lessons"), never by lesson number.
+- Give the long form of every mnemonic and assembler directive at its first occurrence in the course, counting the intro: `LD` ("load"), `DJNZ` ("decrement and jump if not zero"). Jump conditions count too: `JR NZ` ("jump relative if not zero"), and the same for `Z`, `C` and `NC`. An example's code counts as an occurrence. After adding or moving a lesson, check that the long form is still at the first occurrence.
 - Say why as well as what. A rule the learner cannot see a reason for gets forgotten.
 - Where values change step by step (bits, flags, the stack, a loop), show one worked case with real numbers, in a table if there are several steps.
 - Do not repeat an earlier lesson. Refer back to it in a few words.

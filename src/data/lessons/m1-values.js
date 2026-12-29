@@ -5,10 +5,10 @@ export default [
     id: 'registers-and-ld',
     title: 'Registers and LD',
     module: 'Values and variables',
-    intro: 'A register is a small box inside the processor that holds a number. `LD` puts a number in one.',
+    intro: 'A register is a small box inside the processor that holds a number. `LD` ("load") puts a number in one.',
     content: [
       { type: 'text', text: 'The registers you will use are `A B C D E H L`. Each holds a whole number from 0 to 255, because it is made of 8 bits.' },
-      { type: 'text', text: '1. Write `LD`, which means "load".\n2. Name the register, such as `B`.\n3. Add a comma and the number, such as `LD B,7`.\n4. End the program with `HALT`.' },
+      { type: 'text', text: '1. Write `LD`.\n2. Name the register, such as `B`.\n3. Add a comma and the number, such as `LD B,7`.\n4. End the program with `HALT` ("halt").' },
       {
         type: 'code',
         code: `        ORG 0x8000      ; where the program is placed in memory
@@ -153,7 +153,7 @@ saved:  DB 0`,
     intro: 'A constant is a name for a number that never changes.',
     content: [
       { type: 'text', text: 'A name such as `LIVES` tells the reader what a number means. The assembler swaps the name for the number before the program runs.' },
-      { type: 'text', text: '1. Write the name, then `EQU`, then the number.\n2. Use the name wherever you would write the number.\n3. To change the value, edit the `EQU` line only.' },
+      { type: 'text', text: '1. Write the name, then `EQU` ("equate"), then the number.\n2. Use the name wherever you would write the number.\n3. To change the value, edit the `EQU` line only.' },
       {
         type: 'code',
         code: `LIVES   EQU 3

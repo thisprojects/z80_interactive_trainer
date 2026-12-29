@@ -360,7 +360,7 @@ keep:   INC HL
     module: 'Data structures',
     intro: 'A list keeps its values and a count of how many it has.',
     content: [
-      { type: 'text', text: '`DS 2` reserves two empty bytes, so the list has room to grow. Nothing stops you writing past the end, so check first. `INC (HL)` adds 1 to the byte at HL.' },
+      { type: 'text', text: '`DS 2` ("define space") reserves two empty bytes, so the list has room to grow. Nothing stops you writing past the end, so check first. `INC (HL)` adds 1 to the byte at HL.' },
       { type: 'text', text: '1. Read the count with `LD A,(length)`.\n2. Stop if the list is full, using `CP` and `JR NC`.\n3. Add the count to the list address with `ADD HL,DE`.\n4. Store the value there.\n5. Add 1 to the count.' },
       {
         type: 'code',
@@ -413,7 +413,7 @@ list:   DS 6`,
     id: 'block-copy',
     title: 'Copying a block',
     module: 'Data structures',
-    intro: '`LDIR` copies a row of bytes in one instruction.',
+    intro: '`LDIR` ("load, increment and repeat") copies a row of bytes in one instruction.',
     content: [
       { type: 'text', text: 'It copies BC bytes, starting at HL, to the place starting at DE. `DS 3` reserves three empty bytes.' },
       { type: 'text', text: '1. Point HL at the bytes to copy.\n2. Point DE at the place to copy to.\n3. Put the number of bytes in BC.\n4. Copy with `LDIR`.' },
@@ -672,7 +672,7 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
     module: 'Data structures',
     intro: 'A jump table lets a number choose which code runs.',
     content: [
-      { type: 'text', text: 'It is a table of addresses, made with `DW`. `EX DE,HL` swaps those two pairs. `JP (HL)` jumps to the address held in HL.' },
+      { type: 'text', text: 'It is a table of addresses, made with `DW`. `EX DE,HL` ("exchange") swaps those two pairs. `JP (HL)` jumps to the address held in HL.' },
       { type: 'text', text: '1. Point HL at the table and put the choice in DE.\n2. Use `ADD HL,DE` twice, as each address is 2 bytes.\n3. Read the address into DE, low byte first.\n4. Swap it into HL with `EX DE,HL`.\n5. Jump with `JP (HL)`.' },
       {
         type: 'code',
