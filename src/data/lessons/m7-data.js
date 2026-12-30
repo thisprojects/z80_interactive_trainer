@@ -100,7 +100,9 @@ scores: DB 10,20,30,40,50`,
     module: 'Data structures',
     intro: 'A loop can visit every element of an array.',
     content: [
-      { type: 'text', text: '`$` means "the address here", so `$ - list` counts the bytes since `list`. Adding `\'0\'` turns a digit into its character.' },
+      { type: 'text', text: '`$` means the address of the line it is on. The `count` line comes straight after the list, so there `$` is the address just past its last byte. Subtracting `list`, the address of the first byte, leaves the length of the array.' },
+      { type: 'text', text: 'Say `list` is at `0x8012`. Its three bytes end just before `0x8015`, so `$ - list` is `0x8015 - 0x8012`, which is 3.' },
+      { type: 'text', text: 'In the example, adding `\'0\'` turns each digit into its character.' },
       { type: 'text', text: '1. Point HL at the first element.\n2. Load B with the number of elements.\n3. Work on `(HL)`.\n4. Move on with `INC HL`.\n5. Repeat with `DJNZ`.' },
       {
         type: 'code',
@@ -305,6 +307,68 @@ text:   DB "Hello*Z80"`,
     ],
   },
   {
+    id: 'search-cpir',
+    title: 'Searching with CPIR',
+    module: 'Data structures',
+    intro: 'One instruction can do the whole search for an exact value.',
+    requires: { words: ['cpir'] },
+    content: [
+      { type: 'text', text: '`CPIR` ("compare, increment and repeat") compares A with `(HL)`, moves `HL` on and takes 1 from `BC`. It repeats until it finds a match or `BC` reaches 0.' },
+      { type: 'text', text: '1. Put the wanted value in A.\n2. Point HL at the array.\n3. Put its length in BC.\n4. Run `CPIR`.\n5. Test Zero with `JR Z` or `JR NZ`. Zero is set if a match was found.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,data
+        LD BC,5         ; five elements
+        LD A,30         ; the value wanted
+        CPIR
+        JR Z,found
+        LD A,'N'        ; not found
+        JR show
+found:  LD A,'Y'
+show:   RST 0x10        ; prints Y
+        HALT
+data:   DB 10,20,30,40,50`,
+        prints: 'Y',
+      },
+      {
+        type: 'table',
+        head: ['Compares 30 with', 'BC afterwards', 'HL then points at', 'Match?'],
+        rows: [
+          ['`10`', '`4`', '`20`', 'No'],
+          ['`20`', '`3`', '`30`', 'No'],
+          ['`30`', '`2`', '`40`', 'Yes, so it stops'],
+        ],
+      },
+      { type: 'tip', text: 'After a match, `HL` points one place past it, because `CPIR` moves on before it stops.' },
+      { type: 'tip', text: '`CPIR` can only look for an exact value. To find something else, such as a number over 30, write your own loop.' },
+    ],
+    task: ['Make `text` holding the five characters `KEY=7`.', 'Find the `=` with `CPIR` and put the character after it in D.', 'If there is no `=`, put 0 in D. An `=` is never the last character.'],
+    starterCode: startWith('define text with DB after HALT'),
+    hints: hints(
+      ['Set up A, HL and BC as in the example. The length is 5.', 'After a match, HL already points at the character after the =. Read it with LD D,(HL).'],
+      'Start D at 0, search, then read through HL on a match.',
+      `        ORG 0x8000
+        LD HL,text
+        LD BC,5
+        LD D,0
+        LD A,'='
+        CPIR
+        JR NZ,done      ; no match
+        LD D,(HL)       ; the character after it
+done:   HALT
+text:   DB "KEY=7"`,
+    ),
+    tests: [
+      { name: 'KEY=7', expect: { registers: { D: 0x37 } } },
+      { name: 'first character', setup: { memory: { text: [61, 57, 65, 66, 67] } }, expect: { registers: { D: 0x39 } } },
+      { name: 'no equals sign', setup: { memory: { text: [75, 69, 89, 45, 55] } }, expect: { registers: { D: 0 } } },
+      { name: 'equals just past the end is not searched', setup: { memory: { text: [75, 69, 89, 45, 55, 61, 56] } }, expect: { registers: { D: 0 } } },
+    ],
+  },
+  {
     id: 'max-min',
     title: 'Largest and smallest',
     module: 'Data structures',
@@ -328,31 +392,31 @@ keep:   INC HL
 data:   DB 23,4,91,17`,
       },
     ],
-    task: ['HL points at a list and B holds its length.', 'Put the smallest value in C.'],
-    starterCode: `        ORG 0x8000
-
-        ; HL = first byte, B = count
-
-        HALT
-`,
+    task: ['Make `list` with `DB`, after `HALT`, holding 23, 0, 91, 17 and 4.', 'Put the smallest value in C, ignoring any zeros.', 'At least one value is not 0.'],
+    starterCode: startWith('define list with DB after HALT'),
     hints: hints(
-      ['Use the loop from the example. You do not need to remember where the value was.', 'Start C at 255 and change it when you find a smaller byte.'],
-      'The example without DE.',
+      ['Use the loop from the example and start the best at 255.', 'Before comparing, test the element with OR A. If it is 0, jump past the code that keeps it.'],
+      'Skip the zeros, then compare as before.',
       `        ORG 0x8000
+        LD HL,list
+        LD B,5
         LD C,255        ; the best so far
 next:   LD A,(HL)
+        OR A            ; is it 0?
+        JR Z,keep       ; yes: ignore it
         CP C
-        JR NC,keep
+        JR NC,keep      ; not smaller
         LD C,A
 keep:   INC HL
         DJNZ next
-        HALT`,
+        HALT            ; C = 4
+list:   DB 23,0,91,17,4`,
     ),
-    tests: [
-      {"name": "23, 4, 91, 17", "setup": {"registers": {"HL": 36864, "B": 4}, "memory": {"36864": [23, 4, 91, 17]}}, "expect": {"registers": {"C": 4}}},
-      {"name": "9, 8, 7", "setup": {"registers": {"HL": 36864, "B": 3}, "memory": {"36864": [9, 8, 7]}}, "expect": {"registers": {"C": 7}}},
-      {"name": "200", "setup": {"registers": {"HL": 36864, "B": 1}, "memory": {"36864": [200]}}, "expect": {"registers": {"C": 200}}},
-    ],
+    tests: [[23, 0, 91, 17, 4], [9, 0, 8, 0, 7], [200, 0, 0, 0, 0], [0, 0, 0, 0, 1], [5, 50, 60, 70, 80]].map((list) => ({
+      name: list.join(', '),
+      setup: { memory: { list } },
+      expect: { registers: { C: Math.min(...list.filter((n) => n)) } },
+    })),
   },
   {
     id: 'no-duplicates',
@@ -382,7 +446,7 @@ list:   DB 10,20
         DS 2            ; room to grow`,
       },
     ],
-    task: ['`list` has room for 6 and `length` starts at 0.', 'Add the value in A to the end of the list.', 'Do nothing if the list is full.'],
+    task: ['`list` has room for 6 and `length` starts at 0.', 'Add the value in A to the end of the list, then add 1 to `length`.', 'Do nothing if the list is full.'],
     starterCode: startWith('A = value to add'),
     hints: hints(
       ['Put the value somewhere safe (C) because you need A for the length.', 'Compare the length with 6. If there is room, compute list + length, store C there, then INC the length.'],

@@ -6,13 +6,13 @@ The trainer has two groups of tasks. **Lessons** (the Learn tab) form a course: 
 
 The course sticks to core patterns: variables, conditionals, loops, subroutines and data structures. Single-purpose routines and machine features are left out (see [`../intent.md`](../intent.md)). The modules run in this order, and a lesson may use anything taught before it:
 
-1. Values and variables: `LD`, copying, number forms, variables with `DB`, `EQU`, register pairs, words with `DW`.
+1. Values and variables: `LD`, copying, number forms, variables with `DB`, `EQU`, constant expressions, register pairs, words with `DW`.
 2. Changing values: add, subtract, increment, shifts (`SLA`/`SRL`), keeping bits with a mask (`AND`), setting and flipping bits (`OR`/`XOR`/`CPL`).
 3. Seeing results: printing a character, a number and a string through the ROM.
 4. Conditional logic: jumps, flags and `CP`, if/else, combined conditions, single bits.
 5. Loops: counters, `DJNZ`, while loops, building a total, nesting.
-6. Subroutines: `CALL`/`RET`, parameters, the stack, preserving registers.
-7. Data structures: pointers, arrays, strings, searching, maximum and minimum, lists, `LDIR`, records, `IX`, lookup and jump tables, linked lists.
+6. Subroutines: `CALL`/`RET`, conditional calls and returns, parameters, the stack, preserving registers.
+7. Data structures: pointers, arrays, strings, searching (by loop and with `CPIR`), maximum and minimum, lists, `LDIR`, records, `IX`, lookup and jump tables, linked lists.
 
 Every lesson has the same order: what it is for, numbered steps, one worked example, then any tips.
 
