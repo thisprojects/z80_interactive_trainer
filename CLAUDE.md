@@ -58,6 +58,7 @@ Readability comes first: a beginner reading a lesson once, top to bottom, must u
 
 **Task, hints and tests**
 - The task is as simple as the example: the same technique with one small change. The learner is a beginner, so add no extra steps and no new topics.
+- The task must not be passed by copying the example. Change something the learner has to think about, and check that the example code fails the tests.
 - At most three task points. State every input, output, limit and label name the tests rely on.
 - One to three hints, each more concrete than the last, then the spoiler.
 - Tests include the edge cases the lesson warns about (zero, one item, the limit of a comparison).
@@ -77,6 +78,7 @@ Readability comes first: a beginner reading a lesson once, top to bottom, must u
 - **Lessons:** teach one idea, then set a task that needs only what has been taught so far (a test checks the instructions). Guide: `docs/lessons.md`. Every worked example must run, and the last hint is a `spoiler: true` hint with the full solution. Follow "Writing lessons" below.
 - **Challenges:** every challenge lists the lessons it builds on in `uses`. The instruction pane says what to do, never how; method help goes in `hints`. Full guide: `docs/challenges.md`. Every challenge needs a solution in `solutions.js`, several test cases, and progressive hints ending in a `spoiler: true` hint with the commented full solution.
 - **Assembler/CPU:** keep output byte-identical to `pasmo` (`npm run check:assembler`) and flags identical to the Python `z80` package (`tools/compare_cpu.py`). Update `docs/assembler.md` when behaviour or the supported instruction set changes.
+- **Other trainers:** this course is the source of truth for `../6502_trainer` and `../gameboy_trainer`. Carry a lesson or writing-rule change across to them, in code idiomatic to their processor, and say which changes do not apply.
 - **Match the real machine (ZX Spectrum):** never invent mnemonics, `RST` vectors, ports, ROM routines or other machine behaviour. Only use what would work on a real Z80 / ZX Spectrum, and only teach code that is commonly and idiomatically used there. If the emulator stands in for the Spectrum ROM, it must trap a real ROM entry point and behave as the real routine does. For example, `RST 16` prints the character in A and character code 13 is a newline. `RST 8` (error handler) and `RST 24` (collect character) are not print routines. If you are unsure that something exists or behaves that way on a real Spectrum, say so and check rather than guess.
 - **Docs:** don't hard-code test counts or dates in prose; point at the command that prints them.
 - Don't import `solutions.js` from app code. Don't install packages outside the project or its venv without asking.

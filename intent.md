@@ -7,7 +7,7 @@ The trainer and the book (*An Introduction to Z80 Assembly Language*) are design
 - **The trainer is for practising paradigms and idioms:** variables, conditionals, loops, subroutines and data structures. These are the patterns a learner uses in almost every program.
 - **The book is for the wider picture:** single-purpose routines, machine features and specialist instructions.
 
-The course has 87 lessons. This plan cuts it to 44.
+The course had 87 lessons. This plan cut it to 44, and it has grown to 48 since, with lessons that meet the rules below.
 
 ## What earns a lesson
 
@@ -52,169 +52,185 @@ Ids in `backticks` are existing lessons. "Rewrite" and "absorbs" mark where the 
 5. **Named constants** (`constants`)
    1. Name a value with `EQU`.
    2. Use the name instead of the number.
-6. **Register pairs** (`sixteen-bit`)
+6. **Constant expressions** (`expressions`)
+   1. Check that every part is a number, an `EQU` name or a label.
+   2. Write the sum where the number would go.
+   3. Use `label+1` for the byte after a label.
+7. **Register pairs** (`sixteen-bit`)
    1. Load a pair such as HL with a number up to 65535.
    2. Read its high and low halves.
-7. **16-bit variables** (`words`)
+8. **16-bit variables** (`words`)
    1. Define the variable with `DEFW`.
    2. Load it into a pair.
    3. Store the pair back.
 
 ### 2. Changing values
 
-8. **Adding** (`adding`)
+9. **Adding** (`adding`)
    1. Load A.
    2. Add with `ADD A`.
-9. **Subtracting** (`subtracting`)
+10. **Subtracting** (`subtracting`)
    1. Load A.
    2. Take away with `SUB`.
-10. **Adding and taking away one** (`inc-dec`)
+11. **Adding and taking away one** (`inc-dec`)
     1. Load a register.
     2. Use `INC` or `DEC`.
-11. **Doubling and halving** (`doubling-halving`)
+12. **Doubling and halving** (`doubling-halving`)
     1. Load a register.
     2. Double it with `SLA`, or halve it with `SRL`.
-12. **Masks** (`masks`)
-    1. Keep bits with `AND`.
-    2. Turn bits on with `OR`.
-    3. Flip bits with `XOR`.
+13. **Keeping bits with a mask** (`masks`)
+   1. Put the byte in A.
+   2. Write a mask with a 1 under each bit to keep.
+   3. Keep those bits with `AND`.
+14. **Setting and flipping bits** (`setting-flipping-bits`)
+   1. Write a mask with a 1 under each bit to change.
+   2. Turn bits on with `OR`, or flip them with `XOR`.
+   3. Flip every bit with `CPL`.
 
 ### 3. Seeing results
 
-13. **Printing a character** (`print-char`, absorbs `newlines`)
+15. **Printing a character** (`print-char`, absorbs `newlines`)
     1. Open the screen with `CALL 0x1601`.
     2. Put the character in A.
     3. Print it with `RST 0x10`.
     4. Print character 13 to start a new line.
-14. **Printing a number** (`print-number`)
+16. **Printing a number** (`print-number`)
     1. Put the number in BC.
     2. Call the two ROM routines.
-15. **Printing text** (`print-string`)
+17. **Printing text** (`print-string`)
     1. Define the text.
     2. Put its address and length in registers.
     3. Call the ROM routine.
 
 ### 4. Conditional logic
 
-16. **Labels and jumps** (`jumps`)
+18. **Labels and jumps** (`jumps`)
     1. Name a line with a label.
     2. Jump to it with `JR`.
-17. **If** (`if-equal`, absorbs the key point of `flag-rules`)
+19. **If** (`if-equal`, absorbs the key point of `flag-rules`)
     1. Compare with `CP`.
     2. Skip the block with `JR NZ`.
     3. Write the block, then the label after it.
-18. **If / else and less than** (`if-else`)
+20. **If / else and less than** (`if-else`)
     1. Compare with `CP`.
     2. Jump to the "else" part with `JR NC`.
     3. Write the "then" part and jump past "else".
-19. **And, or** (`ranges`)
+21. **And, or** (`ranges`)
     1. For "and", leave as soon as one test fails.
     2. For "or", enter as soon as one test passes.
-20. **Single bits as true or false** (`testing-bits`, absorbs `bit-twiddle`)
+22. **Single bits as true or false** (`testing-bits`, absorbs `bit-twiddle`)
     1. Set a flag bit with `SET`, or clear it with `RES`.
     2. Test it with `BIT`.
     3. Act on the result with `JR Z` or `JR NZ`.
 
 ### 5. Loops
 
-21. **Counted loop** (`loop-counter`)
+23. **Counted loop** (`loop-counter`)
     1. Set a counter.
     2. Do the work.
     3. Change the counter.
     4. Compare, and jump back.
-22. **DJNZ** (`djnz`)
+24. **DJNZ** (`djnz`)
     1. Put the number of repeats in B.
     2. Do the work.
     3. Repeat with `DJNZ`.
-23. **While loop** (`while-loops`)
+25. **While loop** (`while-loops`)
     1. Test at the top.
     2. Leave if the test fails.
     3. Do the work and jump back.
-24. **Running total** (`accumulate`)
+26. **Running total** (`accumulate`)
     1. Set the total to 0.
     2. Add to it on each pass.
     3. Store the answer.
-25. **Loops inside loops** (`nested-loops`)
+27. **Loops inside loops** (`nested-loops`)
     1. Set the outer counter.
     2. Set the inner counter at the start of each outer pass.
     3. Close the inner loop, then the outer one.
 
 ### 6. Subroutines
 
-26. **CALL and RET** (`subroutine`)
+28. **CALL and RET** (`subroutine`)
     1. Name a block of code.
     2. End it with `RET`.
     3. Run it with `CALL`.
-27. **Parameters and return values** (`parameters`)
+29. **Conditional calls and returns** (`conditional-call`)
+   1. Set the flags.
+   2. Choose the condition that means "do it".
+   3. Write it after `CALL` or `RET`.
+30. **Parameters and return values** (`parameters`)
     1. Decide which registers carry the inputs and the answer.
     2. Load the inputs and `CALL`.
     3. Use the answer.
-28. **The stack** (`stack`)
+31. **The stack** (`stack`)
     1. Save a pair with `PUSH`.
     2. Get it back with `POP`, last in first out.
-29. **Keeping registers safe** (`preserving`)
+32. **Keeping registers safe** (`preserving`)
     1. `PUSH` what the subroutine changes.
     2. Do the work.
     3. `POP` in reverse order and `RET`.
 
 ### 7. Data structures
 
-30. **Pointers** (`pointers`)
+33. **Pointers** (`pointers`)
     1. Put an address in HL.
     2. Read or write `(HL)`.
     3. Move on with `INC HL`.
-31. **Arrays** (`arrays`)
+34. **Arrays** (`arrays`)
     1. Define the elements with `DEFB`.
     2. Add the index to the start address.
     3. Read the element.
-32. **Looping over an array** (`array-loop`, absorbs `lengths`)
+35. **Looping over an array** (`array-loop`, absorbs `lengths`)
     1. Point HL at the start.
     2. Put the length in B, counted with `$`.
     3. Use `(HL)`, then `INC HL`, then `DJNZ`.
-33. **End markers** (`array-terminator`)
+36. **End markers** (`array-terminator`)
     1. End the array with 0.
     2. Read an element and stop if it is 0.
     3. Otherwise use it and move on.
-34. **Strings** (`strings`)
+37. **Strings** (`strings`)
     1. Define text with a 0 at the end.
     2. Walk it until the 0.
-35. **Searching** (`search`, rewrite as a plain loop, not `CPIR`)
+38. **Searching** (`search`, a plain loop, so that the method is seen before `CPIR`)
     1. Put the wanted value in A.
     2. Compare it with each element using `CP (HL)`.
     3. Stop when found, or at the end.
-36. **Largest value** (`max-min`)
-    1. Take the first element as the best so far.
-    2. Compare each of the others.
-    3. Replace the best when one is larger.
-37. **Adding to a list** (`no-duplicates`, rewrite without the duplicate check)
+39. **Searching with CPIR** (`search-cpir`)
+   1. Put the wanted value in A, the start in HL and the length in BC.
+   2. Run `CPIR`.
+   3. Test Zero to see whether it was found.
+40. **Largest and smallest** (`max-min`)
+   1. Start the best so far at 255 for the smallest, or 0 for the largest.
+   2. Compare each element with it.
+   3. Replace the best when the element beats it.
+41. **Adding to a list** (`no-duplicates`, without the duplicate check)
     1. Read the count.
     2. Stop if the list is full.
     3. Write at start plus count.
     4. Add one to the count.
-38. **Copying a block** (`block-copy`)
+42. **Copying a block** (`block-copy`)
     1. Source in HL, destination in DE, length in BC.
     2. Copy with `LDIR`.
-39. **Records** (`records`)
+43. **Records** (`records`)
     1. Lay out the fields side by side.
     2. Name each offset with `EQU`.
     3. Read a field at start plus offset.
-40. **Fields with IX** (`index-registers`)
+44. **Fields with IX** (`index-registers`)
     1. Point IX at the record.
     2. Read or write `(IX+offset)`.
-41. **A list of records** (`ix-stepping`)
+45. **A list of records** (`ix-stepping`)
     1. Put the record size in DE.
     2. Use the field.
     3. Move on with `ADD IX,DE`.
-42. **Lookup tables** (`lookup-tables`)
+46. **Lookup tables** (`lookup-tables`)
     1. Store the answers in a table.
     2. Use the input as the index.
     3. Read the answer.
-43. **Jump tables** (`jump-tables`)
+47. **Jump tables** (`jump-tables`)
     1. Store addresses with `DEFW`.
     2. Double the choice to index the table.
     3. Load the address into HL.
     4. Jump with `JP (HL)`.
-44. **Linked lists** (`linked-queue`, rewrite as walking only)
+48. **Linked lists** (`linked-queue`, rewrite as walking only)
     1. Give each item a value and the address of the next.
     2. Use the value.
     3. Load the next address.
@@ -226,6 +242,8 @@ Ids in `backticks` are existing lessons. "Rewrite" and "absorbs" mark where the 
 - **`ADD HL,DE` is taught in the arrays lesson.**
 - **Comparisons with high-level languages are gone,** so that each lesson has one example.
 - **Accumulate is titled "Building a total".**
+- **Some ideas were split or added later:** setting and flipping bits, constant expressions, conditional calls and returns, and `CPIR`.
+- **A task must not be passed by copying the example.** Several tasks were changed for this.
 
 ## What is cut
 
@@ -256,13 +274,13 @@ A challenge may only need instructions and techniques that the new course teache
 | `bubble-sort` | sorting |
 | `string-compare` | comparing strings |
 | `insert-gap` | copying backwards with `LDDR` |
-| `add-unique` | keeping a list free of duplicates, `CPIR` |
+| `add-unique` | keeping a list free of duplicates (removed before `CPIR` had a lesson) |
 
 `countdown` and `fizzbuzz` stay. When the lessons are cut, their `uses` lists should name `print-char` in place of `newlines`.
 
 ## Done when
 
-- The Learn tab shows the 44 lessons above, in this order.
+- The Learn tab shows the 48 lessons above, in this order.
 - Every instruction a task or challenge needs is taught in a lesson that remains.
 - No lesson, hint or challenge refers to a removed lesson.
 - `docs/lessons.md`, `solutions.js` and the challenge `uses` lists match the new course.
