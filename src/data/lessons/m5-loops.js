@@ -130,26 +130,31 @@ done:   LD C,B
         prints: '5',
       },
     ],
-    task: ['A holds a number.', 'Count in B how many times you can halve A while it is 10 or more.'],
-    starterCode: startWith('A holds a number', 'count the halvings in B'),
+    task: ['A holds a number from 1 to 255.', 'Count in B how many times you must double A before it is 100 or more.'],
+    starterCode: `        ORG 0x8000
+
+        ; A holds a number from 1 to 255
+        ; count the doublings in B
+
+        HALT
+`,
     hints: hints(
-      ['Only the test at the top is different from the example.', 'CP 10 sets Carry when A is below 10. Leave the loop then.'],
-      'Test with CP 10, halve, count.',
+      ['Start B at 0. The test at the top and the work inside the loop both change.', 'CP 100 clears Carry when A is 100 or more, so leave with JR NC. SLA A doubles A.'],
+      'Test with CP 100, double, count.',
       `        ORG 0x8000
         LD B,0
-loop:   CP 10
-        JR C,done       ; below 10: stop
-        SRL A           ; halve
+loop:   CP 100
+        JR NC,done      ; 100 or more: stop
+        SLA A           ; double
         INC B
         JR loop
 done:   HALT`,
     ),
-    tests: [
-      { name: '100', setup: { registers: { A: 100 } }, expect: { registers: { B: 4 } } },
-      { name: '9 runs no times', setup: { registers: { A: 9 } }, expect: { registers: { B: 0 } } },
-      { name: '10 runs once', setup: { registers: { A: 10 } }, expect: { registers: { B: 1 } } },
-      { name: '255', setup: { registers: { A: 255 } }, expect: { registers: { B: 5 } } },
-    ],
+    tests: [[1, 7], [50, 1], [99, 1], [100, 0], [200, 0]].map(([a, b]) => ({
+      name: `A = ${a}`,
+      setup: { registers: { A: a } },
+      expect: { registers: { B: b } },
+    })),
   },
   {
     id: 'accumulate',
@@ -158,6 +163,7 @@ done:   HALT`,
     intro: 'A loop can build up one answer, a step at a time.',
     content: [
       { type: 'text', text: 'The example doubles A four times. `ADD A,A` adds A to itself, so it doubles A.' },
+      { type: 'text', text: '`SLA A` also doubles A, but `ADD A,A` is 1 byte instead of 2 and runs twice as fast. A loop is needed when the number of repeats is in a register, as in your task.' },
       { type: 'text', text: '1. Set the starting value, such as 0 for a sum or 1 for a product.\n2. Put the number of repeats in B.\n3. Change the answer once in the loop.\n4. Repeat with `DJNZ`.' },
       {
         type: 'code',
@@ -224,7 +230,7 @@ col:    LD A,'*'
       },
       { type: 'tip', text: 'Load B inside the outer loop, because `DJNZ` leaves it at 0 after each row.' },
     ],
-    task: ['Print four rows of five stars.'],
+    task: ['Print five rows of stars: 5 stars on the first row, then one fewer on each row, down to 1.'],
     starterCode: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
@@ -235,13 +241,13 @@ col:    LD A,'*'
         HALT
 `,
     hints: hints(
-      ['Use the loops from the example. Only the two numbers change.', 'C counts the rows and B counts the stars in one row.'],
-      'The example with 4 rows of 5.',
+      ['There are five rows, so C starts at 5. Look at what C holds on each row.', 'C holds 5, 4, 3, 2 and then 1, which is the number of stars each row needs. Load B from C.'],
+      'C counts the rows and also sets the length of each one.',
       `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD C,4          ; rows
-row:    LD B,5          ; stars in each row
+        LD C,5          ; rows, and stars in the first row
+row:    LD B,C          ; one star fewer on each row
 col:    LD A,'*'
         RST 0x10
         DJNZ col
@@ -252,7 +258,7 @@ col:    LD A,'*'
         HALT`,
     ),
     tests: [
-      {"name": "four rows of five", "expect": {"output": "*****\n*****\n*****\n*****"}},
+      { name: 'rows of 5 down to 1', expect: { output: '*****\n****\n***\n**\n*' } },
     ],
   },
 ]
