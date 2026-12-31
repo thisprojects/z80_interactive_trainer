@@ -526,7 +526,18 @@ target: DS 6`,
     intro: 'A record keeps values that belong together side by side.',
     content: [
       { type: 'text', text: 'A player might have health, ammo and score. Each is a field, and its offset is how far it is from the start.' },
-      { type: 'text', text: '1. Name each offset with `EQU`.\n2. Point HL at the record.\n3. Put the offset in DE.\n4. Add it with `ADD HL,DE`.\n5. Read or write `(HL)`.' },
+      { type: 'text', text: 'The record `player` is three bytes, one after another. Each constant is an `EQU` value that holds the offset of one field. It is a position, not the value stored there.' },
+      {
+        type: 'table',
+        head: ['Constant', 'Field it names', 'Where it is', 'Value in `player`'],
+        rows: [
+          ['`HEALTH`\u00a0=\u00a00', 'health', 'first byte, `player`', '`100`'],
+          ['`AMMO`\u00a0=\u00a01', 'ammo', 'one byte on, `player+1`', '`5`'],
+          ['`SCORE`\u00a0=\u00a02', 'score', 'two bytes on, `player+2`', '`20`'],
+        ],
+      },
+      { type: 'text', text: 'In `player+SCORE` the assembler adds the offset to the address of the label. So `player+SCORE` means `player+2`. This is a constant expression, worked out before the program runs.' },
+      { type: 'text', text: '1. Name each offset with `EQU`.\n2. Point HL at a field with `LD HL,player+SCORE`.\n3. Read or write `(HL)`.' },
       {
         type: 'code',
         code: `HEALTH  EQU 0           ; offsets of each field
@@ -535,9 +546,7 @@ SCORE   EQU 2
         ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the main screen channel
-        LD HL,player
-        LD DE,SCORE
-        ADD HL,DE       ; HL = address of the score field
+        LD HL,player+SCORE ; HL = address of the score field
         LD A,(HL)
         LD C,A
         LD B,0
@@ -548,35 +557,47 @@ player: DB 100,5,20     ; health, ammo, score`,
         prints: '20',
       },
     ],
-    task: ['Make `player` holding 100, 5 and 20.', 'Take 1 from the second field.', 'Add 10 to the third field.'],
-    starterCode: startWith('define the record player with DB after HALT'),
+    task: ['Name the offsets `LIVES`, `KEYS` and `COINS` (0, 1 and 2) with `EQU`.', 'Make `hero` holding 3, 6 and 40: lives, keys and coins.', 'Take 1 from the `KEYS` field and add 15 to the `COINS` field.'],
+    starterCode: startWith('define the record hero with DB after HALT'),
     hints: hints(
-      ['Put the record after HALT: the label player, then DB with the three values in order (health, ammo, score).', 'Point HL at player, then step past the health byte to reach ammo, and past ammo to reach score.', 'Work on each field with a read, a change and a write back, e.g. DEC (HL) works directly on memory.'],
-      'Define the record, DEC (HL) on the ammo byte, ADD to the score byte.',
-      `        ORG 0x8000
-        LD HL,player
-        INC HL          ; HL -> ammo
-        DEC (HL)        ; ammo = ammo - 1
-        INC HL          ; HL -> score
+      ['Put the record after HALT: the label hero, then DB with the three values in order (lives, keys, coins).', 'Point HL straight at a field by adding its offset to the label, as in LD HL,hero+KEYS.', 'Work on each field with a read, a change and a write back, e.g. DEC (HL) works directly on memory.'],
+      'Define the record, DEC (HL) on the keys byte, ADD to the coins byte.',
+      `LIVES   EQU 0
+KEYS    EQU 1
+COINS   EQU 2
+        ORG 0x8000
+        LD HL,hero+KEYS
+        DEC (HL)
+        LD HL,hero+COINS
         LD A,(HL)
-        ADD A,10
-        LD (HL),A       ; score = score + 10
+        ADD A,15
+        LD (HL),A
         HALT
-player: DB 100,5,20     ; health, ammo, score`,
+hero:   DB 3,6,40       ; lives, keys, coins`,
     ),
     tests: [
-      { name: 'typical player', expect: { memory: { player: [100, 4, 30] } } },
-      { name: 'last bullet', setup: { memory: { player: [50, 1, 0] } }, expect: { memory: { player: [50, 0, 10] } } },
-      { name: 'score reaches 255', setup: { memory: { player: [1, 9, 245] } }, expect: { memory: { player: [1, 8, 255] } } },
+      { name: 'typical hero', expect: { memory: { hero: [3, 5, 55] } } },
+      { name: 'last key', setup: { memory: { hero: [2, 1, 0] } }, expect: { memory: { hero: [2, 0, 15] } } },
+      { name: 'coins reach 255', setup: { memory: { hero: [1, 9, 240] } }, expect: { memory: { hero: [1, 8, 255] } } },
     ],
   },
   {
     id: 'index-registers',
     title: 'Reading fields with IX',
     module: 'Data structures',
-    intro: '`IX` is a pointer that can reach any field without moving.',
+    intro: '`IX` is a pointer that stays at the start of a record while you reach any of its fields.',
     content: [
-      { type: 'text', text: '`(IX+2)` means the byte two places after the address in IX.' },
+      { type: 'text', text: '`IX` is an "index register". Like HL, it holds an address. Unlike HL, you can add an offset inside the brackets: `(IX+2)` is the byte two places after that address.' },
+      { type: 'text', text: 'HL can only use the byte it points at. To reach another field you must change HL, then keep track of where it is. IX does not move, so you can read the fields in any order.' },
+      {
+        type: 'table',
+        head: ['To read the score', 'What happens to the pointer'],
+        rows: [
+          ['`LD HL,player+SCORE` then `LD A,(HL)`', 'HL now points at the score'],
+          ['`LD A,(IX+SCORE)`', 'IX still points at the start'],
+        ],
+      },
+      { type: 'text', text: 'IX instructions are longer and slower than HL ones. Use IX to work on several fields of one record. Use HL to go through bytes one after another.' },
       { type: 'text', text: '1. Point IX at the record with `LD IX,player`.\n2. Read a field with `LD A,(IX+SCORE)`.\n3. Change it.\n4. Store it with `LD (IX+SCORE),A`.' },
       {
         type: 'code',
@@ -601,19 +622,22 @@ player: DB 100,5,20`,
       { type: 'tip', text: 'There is also `IY`. Leave it alone, because the Spectrum ROM uses it.' },
       { type: 'tip', text: 'Most instructions that take `(HL)` also take `(IX+d)`, such as `ADD A,(IX+1)`.' },
     ],
-    task: ['Make `point` holding 3, 4 and 0.', 'Set the third field to the sum of the first two.', 'Then double the second field.'],
+    task: ['Name the offsets `XPOS`, `YPOS` and `TOTAL` (0, 1 and 2) with `EQU`.', 'Make `point` holding 3, 4 and 0: x, y and total.', 'Using `IX`, set the `TOTAL` field to x plus y. Then double the y field.'],
     starterCode: startWith('define the record point after HALT, then use IX on it'),
     hints: hints(
-      ['Define point with DB after HALT, point IX at it with LD IX,point, then read x with LD A,(IX+0) and add y with ADD A,(IX+1).', 'Store the sum with LD (IX+2),A, then double y: read it, ADD A,A, write it back.'],
+      ['Define point with DB after HALT, point IX at it with LD IX,point, then read x with LD A,(IX+XPOS) and add y with ADD A,(IX+YPOS).', 'Store the sum with LD (IX+TOTAL),A, then double y: read it, ADD A,A, write it back.'],
       'Define the record, compute the total first, then double y.',
-      `        ORG 0x8000
+      `XPOS    EQU 0
+YPOS    EQU 1
+TOTAL   EQU 2
+        ORG 0x8000
         LD IX,point
-        LD A,(IX+0)     ; x
-        ADD A,(IX+1)    ; + y
-        LD (IX+2),A     ; total
-        LD A,(IX+1)
+        LD A,(IX+XPOS)
+        ADD A,(IX+YPOS) ; x + y
+        LD (IX+TOTAL),A
+        LD A,(IX+YPOS)
         ADD A,A         ; y * 2
-        LD (IX+1),A
+        LD (IX+YPOS),A
         HALT
 point:  DB 3,4,0        ; x, y, total`,
     ),
