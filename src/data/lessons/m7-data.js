@@ -651,7 +651,7 @@ point:  DB 3,4,0        ; x, y, total`,
     id: 'ix-stepping',
     title: 'A list of records',
     module: 'Data structures',
-    intro: 'Records of the same shape can sit one after another.',
+    intro: 'Records of the same shape can sit one after another under the same label.',
     content: [
       { type: 'text', text: 'Each record here is three bytes, so adding 3 to IX moves to the next one.' },
       { type: 'text', text: '1. Point IX at the first record.\n2. Put the record size in DE.\n3. Use the fields with `(IX+offset)`.\n4. Move on with `ADD IX,DE`.' },
@@ -676,12 +676,13 @@ players: DB 100,5,20    ; health, ammo, score
         prints: '40',
       },
     ],
-    task: ['Make `players` with records (100, 2, 20), (80, 0, 40) and (60, 7, 0).', 'Set every second field to 10.', 'Add 5 to every third field.'],
+    task: ['Name the offsets `HEALTH`, `AMMO` and `SCORE` (0, 1 and 2), and the record size `SIZE` (3), with `EQU`.', 'Make `players` with records (100, 2, 20), (80, 0, 40) and (60, 7, 0): health, ammo and score.', 'In every record, set the `AMMO` field to 10 and add 5 to the `SCORE` field.'],
     starterCode: startWith('define the list players after HALT, then use IX on it'),
     hints: hints(
       ['Define players after HALT: nine DB values, three records of health, ammo and score.', 'Point IX at players, put the number of players in B and the record size in DE. Each pass changes the ammo and score fields with (IX+offset), then moves IX on to the next record.'],
       'A loop of three passes: set the ammo, add to the score, then step IX on by three.',
-      `AMMO    EQU 1
+      `HEALTH  EQU 0
+AMMO    EQU 1
 SCORE   EQU 2
 SIZE    EQU 3
         ORG 0x8000
@@ -733,10 +734,10 @@ pow:    DB 1,2,4,8,16`,
       },
       { type: 'tip', text: 'An index past the end reads other bytes. Check the input if it could be too big.' },
     ],
-    task: ['A holds a digit from 0 to 9.', 'Replace A with its square, using a table called `squares`.'],
-    starterCode: startWith('A contains a digit 0-9', 'define the table after HALT'),
+    task: ['A holds a digit from 0 to 9.', 'Replace A with its square, using the table `squares`, which is already in the editor.'],
+    starterCode: `${startWith('A contains a digit 0-9')}squares: DB 0,1,4,9,16,25,36,49,64,81\n`,
     hints: hints(
-      ['The table needs ten entries: 0, 1, 4, 9, 16, 25, 36, 49, 64, 81.', 'Use A as the index: copy it to E, clear D, and add the table address to it.'],
+      ['The digit is the index.', 'Use A as the index: copy it to E, clear D, and add the table address to it.'],
       'Index the table with A and read the answer.',
       `        ORG 0x8000
         LD HL,squares
@@ -760,8 +761,19 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
     module: 'Data structures',
     intro: 'A jump table lets a number choose which code runs.',
     content: [
-      { type: 'text', text: 'It is a table of addresses, made with `DW`. `EX DE,HL` ("exchange") swaps those two pairs. `JP (HL)` jumps to the address held in HL.' },
-      { type: 'text', text: '1. Point HL at the table and put the choice in DE.\n2. Use `ADD HL,DE` twice, as each address is 2 bytes.\n3. Read the address into DE, low byte first.\n4. Swap it into HL with `EX DE,HL`.\n5. Jump with `JP (HL)`.' },
+      { type: 'text', text: 'Use a jump table when a number, such as 0, 1 or 2, must pick which code runs. With many cases, it is shorter than comparing them one at a time.' },
+      { type: 'text', text: 'No single instruction can jump to a case label. `JP (HL)` can jump to an address held in HL, so you work out an address from the number.' },
+      { type: 'text', text: 'The table is a row of `JP` instructions, one for each case. Each `JP` is 3 bytes long: 1 byte that means "jump", then 2 bytes for the address. So choice 1 starts 3 bytes in and choice 2 starts 6 bytes in.' },
+      { type: 'text', text: '1. Put the choice in DE: the choice in E and 0 in D.\n2. Point HL at the start of the table with `LD HL,table`.\n3. Add DE three times with `ADD HL,DE`, to move on 3 bytes for each choice.\n4. Jump there with `JP (HL)`. The `JP` found there takes you to the case.' },
+      {
+        type: 'table',
+        head: ['Choice', 'Bytes into the table', 'Instruction there'],
+        rows: [
+          ['`0`', '`0`', '`JP case0`'],
+          ['`1`', '`3`', '`JP case1`'],
+          ['`2`', '`6`', '`JP case2`'],
+        ],
+      },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -772,13 +784,12 @@ squares: DB 0,1,4,9,16,25,36,49,64,81`,
         LD E,A
         LD D,0
         ADD HL,DE
-        ADD HL,DE       ; HL = table + 2 * index
-        LD E,(HL)       ; low byte of the address
-        INC HL
-        LD D,(HL)       ; high byte
-        EX DE,HL        ; HL = the address
-        JP (HL)         ; jump to it
-table:  DW case0,case1,case2
+        ADD HL,DE
+        ADD HL,DE       ; 3 bytes for each choice
+        JP (HL)         ; land on a JP below
+table:  JP case0
+        JP case1
+        JP case2
 case0:  LD A,'0'
         RST 0x10
         HALT
@@ -790,6 +801,7 @@ case2:  LD A,'2'
         HALT`,
         prints: '1',
       },
+      { type: 'text', text: 'A jump does not come back, so each case must finish by itself and not run on into the next one.' },
       { type: 'tip', text: 'A choice past the end jumps to a random place. Check it first if it could be too big.' },
     ],
     task: ['A holds 0, 1 or 2.', 'Use a jump table to put 10, 20 or 30 in B.'],
@@ -807,13 +819,12 @@ case2:  LD A,'2'
         LD E,A
         LD D,0
         ADD HL,DE
-        ADD HL,DE       ; two bytes for each entry
-        LD E,(HL)
-        INC HL
-        LD D,(HL)
-        EX DE,HL
+        ADD HL,DE
+        ADD HL,DE       ; each JP is 3 bytes
         JP (HL)
-table:  DW case0,case1,case2
+table:  JP case0
+        JP case1
+        JP case2
 case0:  LD B,10
         HALT
 case1:  LD B,20
@@ -833,8 +844,59 @@ case2:  LD B,30
     module: 'Data structures',
     intro: 'In a linked list, each item says where the next one is.',
     content: [
-      { type: 'text', text: 'Each item is a word holding the next address, then a value. An address of 0 ends the list. `LD A,H` then `OR L` tests whether HL is 0.' },
-      { type: 'text', text: '1. Load the first address with `LD HL,(head)`.\n2. Stop if it is 0.\n3. Read the next address into DE.\n4. Use the value that follows.\n5. Move on with `EX DE,HL` and jump back.' },
+      { type: 'text', text: 'In a normal list, the order of the values is their order in memory. That is fine until you want a new value in the middle. To put `4` between `5` and `9`, every later value must first move up to make room.' },
+      {
+        type: 'table',
+        head: ['Place in memory', 'Before', 'After adding 4'],
+        rows: [
+          ['first', '`2`', '`2`'],
+          ['second', '`5`', '`5`'],
+          ['third', '`9`', '`4`, the new value'],
+          ['fourth', '`7`', '`9`, moved'],
+          ['fifth', 'free', '`7`, moved'],
+        ],
+      },
+      { type: 'text', text: 'Here only two values move. Now picture a game with 100 enemies, where one more must go near the front. Almost all 100 must move, which takes time on every change. Removing one means moving them all back.' },
+      { type: 'text', text: 'In a linked list, the order comes from the addresses, not from where the items are. A new item can go in any free space. You change two addresses and nothing moves, however long the list is.' },
+      {
+        type: 'table',
+        head: ['Job', 'Normal list', 'Linked list'],
+        rows: [
+          ['Space for each value', '1 byte', '3 bytes'],
+          ['Read the fifth value', 'go straight to it', 'pass the four before it'],
+          ['Add or remove in the middle', 'move every later value', 'change addresses, move nothing'],
+          ['Good for', 'short or fixed lists', 'lists that change often'],
+        ],
+      },
+      { type: 'text', text: 'The price is 2 extra bytes for each item, and you cannot go straight to the fifth one. So use a normal list if it is short or rarely changes. Use a linked list when items are often added or removed.' },
+      { type: 'text', text: 'Items can be anywhere in memory, so each says where the next is. An item is 3 bytes: a value, then the 2-byte address of the next item. The last item is the tail, with a next address of 0.' },
+      { type: 'text', text: 'You load it one byte at a time: low half first, then high half.' },
+      {
+        type: 'table',
+        head: ['Address', 'Holds', 'What it is'],
+        rows: [
+          ['`$801A`', '`7`', 'value of the first item'],
+          ['`$801B`', '`$1D`', 'low half of the next address'],
+          ['`$801C`', '`$80`', 'high half of the next address'],
+          ['`$801D`', '`8`', 'value of the tail'],
+          ['`$801E` and `$801F`', '`0` and `0`', 'no next item'],
+        ],
+      },
+      { type: 'text', text: '1. Put the first address in HL with `LD HL,(head)`, so HL marks where you are.\n2. Stop if HL is 0. `LD A,H` then `OR L` gives 0 only if both halves are 0.\n3. Read the value with `LD A,(HL)`, because HL is at the start of the item.\n4. Move on with `INC HL` and read the low half into E with `LD E,(HL)`.\n5. Move on with `INC HL` and read the high half into D with `LD D,(HL)`. DE now holds the next address.\n6. Move that address into HL with `EX DE,HL`, then jump back.' },
+      { type: 'text', text: 'Why can step 1 load HL at once, but not later steps? `head` is a fixed address, written into the instruction. Later the address you need is in HL, and there is no `LD HL,(HL)`. So you read one half at a time.' },
+      { type: 'text', text: 'You cannot write `LD HL,DE`, because the Z80 has no such instruction. You could copy one half at a time with `LD H,D` and `LD L,E`, but `EX DE,HL` moves it in one instruction. `EX` means "exchange". `EX DE,HL` swaps the two pairs: HL gets what DE held, and DE gets what HL held.' },
+      { type: 'text', text: 'You only care about the new HL. DE is left with the old position, which is not needed, and the next pass writes over it.' },
+      {
+        type: 'table',
+        head: ['After', 'HL', 'DE', 'Meaning'],
+        rows: [
+          ['`INC HL`', '`$801B`', 'not set yet', 'on the low half'],
+          ['`LD E,(HL)`', '`$801B`', 'E is `$1D`', 'low half saved'],
+          ['`INC HL`', '`$801C`', 'E is `$1D`', 'on the high half'],
+          ['`LD D,(HL)`', '`$801C`', '`$801D`', 'next address complete'],
+          ['`EX DE,HL`', '`$801D`', '`$801C`', 'swapped: HL is on the tail'],
+        ],
+      },
       {
         type: 'code',
         code: `        ORG 0x8000
@@ -844,21 +906,21 @@ case2:  LD B,30
 next:   LD A,H
         OR L            ; is the address 0?
         JR Z,done
-        LD E,(HL)
-        INC HL
-        LD D,(HL)       ; DE = the next item
-        INC HL
         LD A,(HL)       ; this item's value
         ADD A,'0'
         RST 0x10        ; prints 7, then 8
-        EX DE,HL        ; move on
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
         JR next
 done:   HALT
 head:   DW first
-first:  DW second
-        DB 7
-second: DW 0            ; the last item
-        DB 8`,
+first:  DB 7
+        DW tail
+tail:   DB 8
+        DW 0            ; the last item`,
         prints: '78',
       },
     ],
@@ -870,12 +932,15 @@ second: DW 0            ; the last item
         HALT
 
 head:   DW first
-first:  DW second
+first:
 num_a:  DB 7
-second: DW third
+        DW second
+second:
 num_b:  DB 8
-third:  DW 0
+        DW tail
+tail:
 num_c:  DB 9
+        DW 0
 `,
     hints: hints(
       ['Use the loop from the example. Only what you do with each value changes.', 'Set B to 0 first. For each value, copy B to A, add (HL), and copy the answer back.'],
@@ -886,27 +951,292 @@ num_c:  DB 9
 next:   LD A,H
         OR L
         JR Z,done
-        LD E,(HL)
-        INC HL
-        LD D,(HL)       ; DE = the next item
-        INC HL
         LD A,B
         ADD A,(HL)      ; add this value
         LD B,A
-        EX DE,HL
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
         JR next
 done:   HALT
 head:   DW first
-first:  DW second
+first:
 num_a:  DB 7
-second: DW third
+        DW second
+second:
 num_b:  DB 8
-third:  DW 0
-num_c:  DB 9`,
+        DW tail
+tail:
+num_c:  DB 9
+        DW 0`,
     ),
     tests: [
       { name: '7 + 8 + 9', expect: { registers: { B: 24 } } },
       { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3] } }, expect: { registers: { B: 6 } } },
+    ],
+  },
+  {
+    id: 'list-insert',
+    title: 'Adding to a linked list',
+    module: 'Data structures',
+    intro: 'To add an item to a linked list, you change two addresses.',
+    content: [
+      { type: 'text', text: 'A linked list can grow in the middle without moving any item. The new item goes in any free space, and two addresses change.' },
+      {
+        type: 'table',
+        head: ['Item', 'Next address before', 'Next address after'],
+        rows: [
+          ['`first`', '`tail`', '`extra`'],
+          ['`extra`', 'none yet', '`tail`'],
+          ['`tail`', '`0`', '`0`'],
+        ],
+      },
+      { type: 'text', text: '1. Name the place of the next address `NEXT`, which is 1, after the value byte.\n2. Copy where `first` points into the new item, with `LD HL,(first+NEXT)` and `LD (extra+NEXT),HL`.\n3. Then point `first` at the new item, with `LD HL,extra` and `LD (first+NEXT),HL`.' },
+      { type: 'text', text: 'The order matters. `first` holds the only note of where the rest of the list is. Overwrite it too soon and the new item would copy its own address, so it points at itself.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+NEXT    EQU 1
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,(first+NEXT)
+        LD (extra+NEXT),HL
+        LD HL,extra
+        LD (first+NEXT),HL
+        LD HL,(head)
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10        ; prints each value
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
+        JR show
+done:   HALT
+head:   DW first
+first:  DB 7
+        DW tail
+tail:   DB 9
+        DW 0
+extra:  DB 8
+        DW 0`,
+        prints: '789',
+      },
+      { type: 'tip', text: 'To add at the front, change where the list starts instead of an item.' },
+    ],
+    task: ['Name the offset `NEXT` (1) with `EQU`.', 'The list is `first`, `second` and `tail`, holding 2, 5 and 9. `extra` holds 4 and is not in the list.', 'Add `extra` between `second` and `tail`. The code below prints the list, which should show `2549`.'],
+    starterCode: `        ORG 0x8000
+NEXT    EQU 1
+        LD A,2
+        CALL 0x1601     ; open the screen
+
+        ; add extra between second and tail, before printing
+
+        LD HL,(head)
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10        ; prints each value
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
+        JR show
+done:   HALT
+head:   DW first
+first:
+num_a:  DB 2
+        DW second
+second:
+num_b:  DB 5
+        DW tail
+tail:
+num_c:  DB 9
+        DW 0
+extra:
+num_new:DB 4
+        DW 0
+`,
+    hints: hints(
+      ['Two addresses change. Set the one inside extra first.', 'Copy the next address held in second into extra, then point second at extra.'],
+      'Point the new item onwards, then point the list at it.',
+      `        ORG 0x8000
+NEXT    EQU 1
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,(second+NEXT)
+        LD (extra+NEXT),HL
+        LD HL,extra
+        LD (second+NEXT),HL
+        LD HL,(head)
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10        ; prints each value
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
+        JR show
+done:   HALT
+head:   DW first
+first:
+num_a:  DB 2
+        DW second
+second:
+num_b:  DB 5
+        DW tail
+tail:
+num_c:  DB 9
+        DW 0
+extra:
+num_new:DB 4
+        DW 0`,
+    ),
+    tests: [
+      { name: '2, 5, 4, 9', expect: { output: '2549' } },
+      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_new: [3], num_c: [4] } }, expect: { output: '1234' } },
+    ],
+  },
+  {
+    id: 'list-remove',
+    title: 'Removing from a linked list',
+    module: 'Data structures',
+    intro: 'To remove an item, make the one before it point past it.',
+    content: [
+      { type: 'text', text: 'Removing an item moves nothing either. You make the item before it skip past it.' },
+      {
+        type: 'table',
+        head: ['Item', 'Next address before', 'Next address after'],
+        rows: [
+          ['`first`', '`second`', '`tail`'],
+          ['`second`', '`tail`', '`tail`, but never reached'],
+          ['`tail`', '`0`', '`0`'],
+        ],
+      },
+      { type: 'text', text: '1. Find the item before the one to remove. Here that is `first`.\n2. Read the next address of `second` with `LD HL,(second+NEXT)`. It says what comes afterwards.\n3. Store it in `first` with `LD (first+NEXT),HL`, so the list goes straight there.' },
+      { type: 'text', text: 'The removed item is still in memory, but nothing leads to it. Its 3 bytes are free for a new item.' },
+      {
+        type: 'code',
+        code: `        ORG 0x8000
+NEXT    EQU 1
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,(second+NEXT)
+        LD (first+NEXT),HL
+        LD HL,(head)
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10        ; prints each value
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
+        JR show
+done:   HALT
+head:   DW first
+first:  DB 7
+        DW second
+second: DB 8
+        DW tail
+tail:   DB 9
+        DW 0`,
+        prints: '79',
+      },
+      { type: 'tip', text: 'Removing the first item is different: nothing is before it, so you change where the list starts.' },
+    ],
+    task: ['Name the offset `NEXT` (1) with `EQU`.', 'The list is `first`, `second`, `third` and `tail`, holding 2, 5, 6 and 9.', 'Remove `third` from the list. The code below prints the list, which should show `259`.'],
+    starterCode: `        ORG 0x8000
+NEXT    EQU 1
+        LD A,2
+        CALL 0x1601     ; open the screen
+
+        ; remove third, before the list is printed
+
+        LD HL,(head)
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10        ; prints each value
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
+        JR show
+done:   HALT
+head:   DW first
+first:
+num_a:  DB 2
+        DW second
+second:
+num_b:  DB 5
+        DW third
+third:
+num_c:  DB 6
+        DW tail
+tail:
+num_d:  DB 9
+        DW 0
+`,
+    hints: hints(
+      ['Which item is just before third? Its address is the one to change.', 'Copy the next address held in third into second.'],
+      'Make second point where third pointed.',
+      `        ORG 0x8000
+NEXT    EQU 1
+        LD A,2
+        CALL 0x1601     ; open the screen
+        LD HL,(third+NEXT)
+        LD (second+NEXT),HL
+        LD HL,(head)
+show:   LD A,H
+        OR L
+        JR Z,done
+        LD A,(HL)
+        ADD A,'0'
+        RST 0x10        ; prints each value
+        INC HL
+        LD E,(HL)       ; low half of the next address
+        INC HL
+        LD D,(HL)       ; high half, so DE = the next item
+        EX DE,HL        ; swap, so HL = the next item
+        JR show
+done:   HALT
+head:   DW first
+first:
+num_a:  DB 2
+        DW second
+second:
+num_b:  DB 5
+        DW third
+third:
+num_c:  DB 6
+        DW tail
+tail:
+num_d:  DB 9
+        DW 0`,
+    ),
+    tests: [
+      { name: '2, 5, 9', expect: { output: '259' } },
+      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3], num_d: [4] } }, expect: { output: '124' } },
     ],
   },
 ]

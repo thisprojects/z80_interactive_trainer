@@ -12,7 +12,7 @@ The course sticks to core patterns: variables, conditionals, loops, subroutines 
 4. Conditional logic: jumps, flags and `CP`, if/else, combined conditions, single bits.
 5. Loops: counters, `DJNZ`, while loops, building a total, nesting.
 6. Subroutines: `CALL`/`RET`, conditional calls and returns, parameters, the stack, preserving registers.
-7. Data structures: pointers, arrays, strings, searching (by loop and with `CPIR`), maximum and minimum, lists, `LDIR`, records, `IX`, lookup and jump tables, linked lists.
+7. Data structures: pointers, arrays, strings, searching (by loop and with `CPIR`), maximum and minimum, lists, `LDIR`, records, `IX`, lookup and jump tables, linked lists (reading, adding and removing).
 
 Every lesson has the same order: what it is for, numbered steps, one worked example, then any tips.
 

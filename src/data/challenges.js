@@ -809,24 +809,24 @@ stock:  DB 1,5,100
     starterCode: '        ORG 0x8000\n\n        ; A = direction (0 up, 1 down, 2 left, 3 right)\n        ; B = x, C = y\n\n        HALT\n',
     uses: ['jump-tables', 'inc-dec'],
     hints: [
-      { title: 'Hint 1', body: 'Write four short pieces of code, one for each direction, each ending in HALT, and put their addresses in a table with DW.' },
-      { title: 'Hint 2', body: 'Double A to get an offset into the table (each address is two bytes). Read the address into DE, swap it into HL and jump to it.' },
+      { title: 'Hint 1', body: 'Write four short pieces of code, one for each direction, each ending in HALT. Make a table with one JP to each of them.' },
+      { title: 'Hint 2', body: 'Each JP is 3 bytes long, so add the direction to the table address three times. Then jump to the address you get.' },
       {
         title: 'Spoiler: full solution',
         spoiler: true,
-        body: "A jump table of four handlers.",
+        body: 'A jump table of four handlers.',
         code: `        ORG 0x8000
         LD HL,table
         LD E,A
         LD D,0
         ADD HL,DE
-        ADD HL,DE       ; HL = table + 2 * direction
-        LD E,(HL)
-        INC HL
-        LD D,(HL)
-        EX DE,HL
+        ADD HL,DE
+        ADD HL,DE       ; each JP is 3 bytes
         JP (HL)
-table:  DW up,down,left,right
+table:  JP up
+        JP down
+        JP left
+        JP right
 up:     DEC C
         HALT
 down:   INC C
