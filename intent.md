@@ -7,7 +7,7 @@ The trainer and the book (*An Introduction to Z80 Assembly Language*) are design
 - **The trainer is for practising paradigms and idioms:** variables, conditionals, loops, subroutines and data structures. These are the patterns a learner uses in almost every program.
 - **The book is for the wider picture:** single-purpose routines, machine features and specialist instructions.
 
-The course had 87 lessons. This plan cut it to 44, and it has grown to 48 since, with lessons that meet the rules below.
+The course had 87 lessons. This plan cut it to 44, and it has grown to 50 since, with lessons that meet the rules below.
 
 ## What earns a lesson
 
@@ -235,6 +235,14 @@ Ids in `backticks` are existing lessons. "Rewrite" and "absorbs" mark where the 
     2. Use the value.
     3. Load the next address.
     4. Stop when it is 0.
+49. **Adding to a linked list** (`list-insert`)
+    1. Name the offset of the next address with `EQU`.
+    2. Copy the earlier item's next address into the new item.
+    3. Point the earlier item at the new one.
+50. **Removing from a linked list** (`list-remove`)
+    1. Find the item before the one to remove.
+    2. Read the next address of the item to remove.
+    3. Store it in the item before.
 
 ## Changes made while building it
 
@@ -242,7 +250,7 @@ Ids in `backticks` are existing lessons. "Rewrite" and "absorbs" mark where the 
 - **`ADD HL,DE` is taught in the arrays lesson.**
 - **Comparisons with high-level languages are gone,** so that each lesson has one example.
 - **Accumulate is titled "Building a total".**
-- **Some ideas were split or added later:** setting and flipping bits, constant expressions, conditional calls and returns, and `CPIR`.
+- **Some ideas were split or added later:** setting and flipping bits, constant expressions, conditional calls and returns, `CPIR`, and adding to and removing from a linked list.
 - **A task must not be passed by copying the example.** Several tasks were changed for this.
 
 ## What is cut
@@ -280,7 +288,7 @@ A challenge may only need instructions and techniques that the new course teache
 
 ## Done when
 
-- The Learn tab shows the 48 lessons above, in this order.
+- The Learn tab shows the 50 lessons above, in this order.
 - Every instruction a task or challenge needs is taught in a lesson that remains.
 - No lesson, hint or challenge refers to a removed lesson.
 - `docs/lessons.md`, `solutions.js` and the challenge `uses` lists match the new course.
