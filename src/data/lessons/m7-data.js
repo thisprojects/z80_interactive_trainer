@@ -870,26 +870,30 @@ case2:  LD B,30
       },
       { type: 'text', text: 'The price is 2 extra bytes for each item, and you cannot go straight to the fifth one. So use a normal list if it is short or rarely changes. Use a linked list when items are often added or removed.' },
       { type: 'text', text: 'Items can be anywhere in memory, so each says where the next is. An item is 3 bytes: a value, then the 2-byte address of the next item. The last item is the tail, with a next address of 0.' },
-      { type: 'text', text: 'You load it one byte at a time: low half first, then high half.' },
+      { type: 'text', text: 'You also need to know where the list starts. A 2-byte variable called `head` holds the address of the first item, which is labelled `first`. You write it as `head: DW first`.' },
+      { type: 'text', text: 'In memory, each address is stored low half first, then high half. Here `head` is at `$8018`, `first` is at `$801A` and the tail is at `$801D`.' },
       {
         type: 'table',
         head: ['Address', 'Holds', 'What it is'],
         rows: [
-          ['`$801A`', '`7`', 'value of the first item'],
+          ['`$8018` and `$8019`', '`$1A` and `$80`', '`head`: the address of `first`'],
+          ['`$801A`', '`7`', 'value of `first`'],
           ['`$801B`', '`$1D`', 'low half of the next address'],
           ['`$801C`', '`$80`', 'high half of the next address'],
           ['`$801D`', '`8`', 'value of the tail'],
           ['`$801E` and `$801F`', '`0` and `0`', 'no next item'],
         ],
       },
-      { type: 'text', text: '1. Put the first address in HL with `LD HL,(head)`, so HL marks where you are.\n2. Stop if HL is 0. `LD A,H` then `OR L` gives 0 only if both halves are 0.\n3. Read the value with `LD A,(HL)`, because HL is at the start of the item.\n4. Move on with `INC HL` and read the low half into E with `LD E,(HL)`.\n5. Move on with `INC HL` and read the high half into D with `LD D,(HL)`. DE now holds the next address.\n6. Move that address into HL with `EX DE,HL`, then jump back.' },
-      { type: 'text', text: 'Why can step 1 load HL at once, but not later steps? `head` is a fixed address, written into the instruction. Later the address you need is in HL, and there is no `LD HL,(HL)`. So you read one half at a time.' },
-      { type: 'text', text: 'You cannot write `LD HL,DE`, because the Z80 has no such instruction. You could copy one half at a time with `LD H,D` and `LD L,E`, but `EX DE,HL` moves it in one instruction. `EX` means "exchange". `EX DE,HL` swaps the two pairs: HL gets what DE held, and DE gets what HL held.' },
+      { type: 'text', text: '1. Put the address of `first` into HL with `LD HL,(head)`, so that the value of `first` can be read.\n2. Stop if HL is 0. `LD A,H` then `OR L` gives 0 only if both halves are 0.\n3. Read the value into A with `LD A,(HL)`. HL holds the address of the item, and the value is its first byte.\n4. Move on with `INC HL` and read the low half of the next address into E with `LD E,(HL)`.\n5. Move on with `INC HL` and read the high half of the next address into D with `LD D,(HL)`. DE now holds the next address.\n6. Move that address into HL with `EX DE,HL` ("exchange"). Then jump back to step 2.' },
+      { type: 'text', text: 'Why can step 1 load `head` into HL at once, but not later steps? `head` is at a fixed address, which you can write into the instruction. The brackets copy the 2 bytes stored there into HL. Later the address you need to read from is in HL, and there is no `LD HL,(HL)`. So you read one half at a time.' },
+      { type: 'text', text: 'You cannot write `LD HL,DE`, because the Z80 has no such instruction. You could copy one half at a time with `LD H,D` and `LD L,E`, but `EX DE,HL` moves it in one instruction. `EX DE,HL` swaps the two pairs: HL gets what DE held, and DE gets what HL held.' },
       { type: 'text', text: 'You only care about the new HL. DE is left with the old position, which is not needed, and the next pass writes over it.' },
       {
         type: 'table',
         head: ['After', 'HL', 'DE', 'Meaning'],
         rows: [
+          ['`LD HL,(head)`', '`$801A`', 'not set yet', 'HL has the address of `first`'],
+          ['`LD A,(HL)`', '`$801A`', 'not set yet', 'A is 7, the value of `first`'],
           ['`INC HL`', '`$801B`', 'not set yet', 'on the low half'],
           ['`LD E,(HL)`', '`$801B`', 'E is `$1D`', 'low half saved'],
           ['`INC HL`', '`$801C`', 'E is `$1D`', 'on the high half'],
@@ -902,11 +906,11 @@ case2:  LD B,30
         code: `        ORG 0x8000
         LD A,2
         CALL 0x1601     ; open the screen
-        LD HL,(head)
+        LD HL,(head)    ; HL = the address of first
 next:   LD A,H
         OR L            ; is the address 0?
         JR Z,done
-        LD A,(HL)       ; this item's value
+        LD A,(HL)       ; the value at the address in HL
         ADD A,'0'
         RST 0x10        ; prints 7, then 8
         INC HL
@@ -932,14 +936,11 @@ tail:   DB 8
         HALT
 
 head:   DW first
-first:
-num_a:  DB 7
+first:  DB 7
         DW second
-second:
-num_b:  DB 8
+second: DB 8
         DW tail
-tail:
-num_c:  DB 9
+tail:   DB 9
         DW 0
 `,
     hints: hints(
@@ -962,19 +963,16 @@ next:   LD A,H
         JR next
 done:   HALT
 head:   DW first
-first:
-num_a:  DB 7
+first:  DB 7
         DW second
-second:
-num_b:  DB 8
+second: DB 8
         DW tail
-tail:
-num_c:  DB 9
+tail:   DB 9
         DW 0`,
     ),
     tests: [
       { name: '7 + 8 + 9', expect: { registers: { B: 24 } } },
-      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3] } }, expect: { registers: { B: 6 } } },
+      { name: 'other values', setup: { memory: { first: [1], second: [2], tail: [3] } }, expect: { registers: { B: 6 } } },
     ],
   },
   {
@@ -994,6 +992,8 @@ num_c:  DB 9
         ],
       },
       { type: 'text', text: '1. Name the place of the next address `NEXT`, which is 1, after the value byte.\n2. Copy where `first` points into the new item, with `LD HL,(first+NEXT)` and `LD (extra+NEXT),HL`.\n3. Then point `first` at the new item, with `LD HL,extra` and `LD (first+NEXT),HL`.' },
+      { type: 'text', text: 'Why `first+NEXT` and not `INC HL`? You know which item you want before the program runs, so the assembler can work out the address. One instruction then copies both bytes.' },
+      { type: 'text', text: 'The printing loop cannot do this. Its item changes on every pass, so its address is only in HL. There you step along with `INC HL`.' },
       { type: 'text', text: 'The order matters. `first` holds the only note of where the rest of the list is. Overwrite it too soon and the new item would copy its own address, so it points at itself.' },
       {
         type: 'code',
@@ -1053,17 +1053,13 @@ show:   LD A,H
         JR show
 done:   HALT
 head:   DW first
-first:
-num_a:  DB 2
+first:  DB 2
         DW second
-second:
-num_b:  DB 5
+second: DB 5
         DW tail
-tail:
-num_c:  DB 9
+tail:   DB 9
         DW 0
-extra:
-num_new:DB 4
+extra:  DB 4
         DW 0
 `,
     hints: hints(
@@ -1092,22 +1088,18 @@ show:   LD A,H
         JR show
 done:   HALT
 head:   DW first
-first:
-num_a:  DB 2
+first:  DB 2
         DW second
-second:
-num_b:  DB 5
+second: DB 5
         DW tail
-tail:
-num_c:  DB 9
+tail:   DB 9
         DW 0
-extra:
-num_new:DB 4
+extra:  DB 4
         DW 0`,
     ),
     tests: [
       { name: '2, 5, 4, 9', expect: { output: '2549' } },
-      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_new: [3], num_c: [4] } }, expect: { output: '1234' } },
+      { name: 'other values', setup: { memory: { first: [1], second: [2], extra: [3], tail: [4] } }, expect: { output: '1234' } },
     ],
   },
   {
@@ -1184,17 +1176,13 @@ show:   LD A,H
         JR show
 done:   HALT
 head:   DW first
-first:
-num_a:  DB 2
+first:  DB 2
         DW second
-second:
-num_b:  DB 5
+second: DB 5
         DW third
-third:
-num_c:  DB 6
+third:  DB 6
         DW tail
-tail:
-num_d:  DB 9
+tail:   DB 9
         DW 0
 `,
     hints: hints(
@@ -1221,22 +1209,18 @@ show:   LD A,H
         JR show
 done:   HALT
 head:   DW first
-first:
-num_a:  DB 2
+first:  DB 2
         DW second
-second:
-num_b:  DB 5
+second: DB 5
         DW third
-third:
-num_c:  DB 6
+third:  DB 6
         DW tail
-tail:
-num_d:  DB 9
+tail:   DB 9
         DW 0`,
     ),
     tests: [
       { name: '2, 5, 9', expect: { output: '259' } },
-      { name: 'other values', setup: { memory: { num_a: [1], num_b: [2], num_c: [3], num_d: [4] } }, expect: { output: '124' } },
+      { name: 'other values', setup: { memory: { first: [1], second: [2], third: [3], tail: [4] } }, expect: { output: '124' } },
     ],
   },
 ]
